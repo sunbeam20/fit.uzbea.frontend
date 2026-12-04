@@ -1,36 +1,59 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# StockOps web app (fit.uzbea frontend)
 
-## Getting Started
+Next.js 15 (App Router) + Tailwind v4 + RTK Query front end for StockOps: an admin app plus a full-page POS. It talks to the StockOps API (`fit.uzbea.backend`).
 
-First, run the development server:
+## Run locally
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local    # NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:3001/api
+npm install
+npm run dev                   # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Sign in with a seeded account (local only): `admin@example.com` / `admin123`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+If you move route folders, stop the dev server and delete `.next` before starting it again. Turbopack can keep serving the old layout otherwise.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Checks
 
-## Learn More
+| Command | What it does |
+|---|---|
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run lint` | ESLint; the codebase has 0 problems, so keep it that way |
+| `npm run ci` | Typecheck, lint and production build. CI runs it on every push. |
 
-To learn more about Next.js, take a look at the following resources:
+Don't run `next build` in the same folder as a running dev server: both write to `.next`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Code layout
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```
+src/
+  app/
+    (public)/login, register      sign-in screens (signed-in users are sent on)
+    (admin)/<module>/…            sidebar + top bar layout; thin route files
+    (pos)/pos                     full-page POS, sellers only (policy salesWrite)
+    layout.tsx                    fonts, theme script (no flash), store, auth bootstrap
+  features/<module>/              api.ts (typed RTK Query endpoints) + list / detail / form views
+                                  dashboard, sales, products, purchases, purchase-returns,
+                                  sales-returns, exchanges, services, expenses, settings, pos
+  components/
+    ui/                           design-system primitives (Button, Card, Field, Modal,
+                                  Money, Badge, AppTable, Toaster, ConfirmDialog, Skeleton…)
+    patterns/                     ListPage + useListState, DetailPage + MetaCard (spec §9)
+    shell/                        AdminShell, sidebar, top bar, guards, session, theme toggle
+  lib/                            format (৳ money, Asia/Dhaka dates), access (role policies,
+                                  mirrors the API), nav, theme, apiError, statusTone, config
+  state/                          RTK store, auth slice, base API (connection + cache tags)
+```
 
-## Deploy on Vercel
+## Conventions
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- **Colours:** only the design tokens (`var(--…)` in `app/globals.css`, light and dark). No raw colours.
+- **Money:** `formatMoney` / `<Money>` (৳, Bangladeshi grouping, whole taka).
+- **Dates:** `formatDate` / `formatDateTime` (Asia/Dhaka).
+- **API endpoints:** each module adds its own with `api.injectEndpoints`, typed from the backend's real responses. Endpoint names are prefixed per module.
+- **Role checks:** hide actions a role can't use with `useSession().allowed(policy)`. The API enforces the same rules; when roles change, update `lib/access.ts` to match `server/src/auth/roles.ts`.
+- **Messages:** toasts for results, `ConfirmDialog` for destructive actions, and `apiErrorMessage(err)` for server messages. No `alert` / `confirm`.
+- **Accessibility:** a `Field` label for every input, `aria-label` on icon-only buttons, and colour is never the only signal.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The workspace `docs/PHASE5_MODULE_BRIEF.md` has the full checklist for building a module page.
