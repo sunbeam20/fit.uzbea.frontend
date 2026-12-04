@@ -15,6 +15,7 @@ import { setupListeners } from "@reduxjs/toolkit/query";
 import {
   persistStore,
   persistReducer,
+  createTransform,
   FLUSH,
   REHYDRATE,
   PAUSE,
@@ -45,22 +46,38 @@ const storage =
     ? createNoopStorage()
     : createWebStorage("local");
 
+// Never restore POS overlay open across reloads/navigation
+const globalTransform = createTransform(
+  (inboundState: any) => ({
+    ...inboundState,
+    isPOSPanelOpen: false,
+  }),
+  (outboundState: any) => ({
+    ...outboundState,
+    isPOSPanelOpen: false,
+  }),
+  { whitelist: ["global"] },
+);
+
 const persistConfig = {
   key: "root",
   storage,
   whitelist: ["global"],
+  transforms: [globalTransform],
 };
 const rootReducer = combineReducers({
   global: globalReducer,
   auth: authReducer,
   [api.reducerPath]: api.reducer,
 });
-const persistedReducer = persistReducer(persistConfig, rootReducer);
+// redux-persist types state as Partial; cast so RootState slices stay required
+const persistedReducer = persistReducer(persistConfig, rootReducer as any);
 
 /* REDUX STORE */
 export const makeStore = () => {
   return configureStore({
-    reducer: persistedReducer,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    reducer: persistedReducer as any,
     middleware: (getDefaultMiddleware) =>
       getDefaultMiddleware({
         serializableCheck: {

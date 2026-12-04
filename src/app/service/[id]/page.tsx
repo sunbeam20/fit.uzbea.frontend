@@ -1,7 +1,6 @@
 "use client";
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { useAppSelector } from "@/app/redux";
 import {
   ArrowLeft,
   Edit,
@@ -16,9 +15,9 @@ import {
   XCircle,
   RefreshCw,
   Phone,
-  Mail,
   MapPin,
   Package,
+  Printer,
   X,
 } from "lucide-react";
 import {
@@ -27,46 +26,20 @@ import {
   useUpdateServiceMutation,
 } from "@/state/api";
 import ProviderWrapper from "@/app/(components)/ProviderWrapper";
-
-interface Service {
-  id: number;
-  serviceProductName: string;
-  serviceDescription: string;
-  serviceCost: number;
-  serviceStatus: string;
-  customer_id: number | null;
-  user_id: number | null;
-  created_at?: string;
-  updated_at?: string;
-  Customers?: {
-    id: number;
-    name: string;
-    email: string | null;
-    phone: string;
-    address: string | null;
-  } | null;
-  Users?: {
-    id: number;
-    name: string;
-    email: string;
-  } | null;
-}
+import { ModulePage, PageHeader, StatTile, LoadingBlock, ErrorBlock, Badge, Button } from "@/components/ui";
+import { statusTone, formatStatusLabel } from "@/lib/statusTone";
 
 const SingleServicePage = () => {
   const params = useParams();
   const router = useRouter();
   const serviceId = parseInt(params.id as string);
 
-  const isSidebarCollapsed = useAppSelector(
-    (state) => state.global.isSidebarCollapsed
-  );
-
   // API calls
-  const { 
-    data: service, 
-    isLoading, 
-    error, 
-    refetch 
+  const {
+    data: service,
+    isLoading,
+    error,
+    refetch,
   } = useGetServiceQuery(serviceId);
   const [deleteService] = useDeleteServiceMutation();
   const [updateService] = useUpdateServiceMutation();
@@ -74,10 +47,6 @@ const SingleServicePage = () => {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [editFormData, setEditFormData] = useState<any>(null);
-
-  const getContentMargin = () => {
-    return "ml-0";
-  };
 
   const handleDelete = async () => {
     try {
@@ -104,7 +73,7 @@ const SingleServicePage = () => {
         customer_phone: service.customer_phone || "",
         customer_address: service.customer_address || "",
         assigned_technician: service.assigned_technician || "",
-        date: service.date || new Date().toISOString().split('T')[0],
+        date: service.date || new Date().toISOString().split("T")[0],
       });
       setShowEditModal(true);
     }
@@ -114,7 +83,6 @@ const SingleServicePage = () => {
     if (!service || !editFormData) return;
 
     try {
-      // Prepare the update data according to API requirements
       const { id, ...serviceData } = {
         ...service,
         service_product_name: editFormData.service_product_name,
@@ -130,7 +98,7 @@ const SingleServicePage = () => {
 
       await updateService({
         id: serviceId,
-        service: serviceData
+        service: serviceData,
       }).unwrap();
       setShowEditModal(false);
       refetch();
@@ -143,24 +111,8 @@ const SingleServicePage = () => {
   const handleInputChange = (field: string, value: string | number) => {
     setEditFormData((prev: any) => ({
       ...prev,
-      [field]: value
+      [field]: value,
     }));
-  };
-
-  const getStatusColor = (status: string) => {
-    switch (status?.toLowerCase()) {
-      case "completed":
-        return "bg-green-100 text-green-800";
-      case "in progress":
-      case "in_progress":
-        return "bg-blue-100 text-blue-800";
-      case "pending":
-        return "bg-yellow-100 text-yellow-800";
-      case "cancelled":
-        return "bg-red-100 text-red-800";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
   };
 
   const getStatusIcon = (status: string) => {
@@ -177,537 +129,459 @@ const SingleServicePage = () => {
     }
   };
 
-  const formatStatus = (status: string) => {
-    return status?.replace("_", " ") || "Unknown";
-  };
-
   if (isLoading) {
     return (
-      <div className={`${getContentMargin()} p-6 min-h-screen bg-gray-50 flex items-center justify-center`}>
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading service details...</p>
-        </div>
-      </div>
+      <ProviderWrapper>
+        <LoadingBlock label="Loading service details…" />
+      </ProviderWrapper>
     );
   }
 
   if (error || !service) {
     return (
-      <div className={`${getContentMargin()} p-6 min-h-screen bg-gray-50 flex items-center justify-center`}>
-        <div className="text-center">
-          <ListChecks className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-red-800 mb-2">
-            Service Not Found
-          </h3>
-          <p className="text-red-600 mb-4">
-            The service you're looking for doesn't exist or has been removed.
-          </p>
-          <div className="flex gap-3 justify-center">
-            <button
-              onClick={() => router.push("/service")}
-              className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg"
-            >
-              Back to Services
-            </button>
-            <button
-              onClick={refetch}
-              className="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg flex items-center gap-2"
-            >
-              <RefreshCw className="w-4 h-4" />
-              Retry
-            </button>
-          </div>
-        </div>
-      </div>
+      <ProviderWrapper>
+        <ErrorBlock
+          title="Service not found"
+          description="The service you're looking for doesn't exist or has been removed."
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button variant="outline" size="sm" onClick={() => router.push("/service")}>
+                <ArrowLeft className="h-4 w-4" />
+                Back to Services
+              </Button>
+              <Button size="sm" onClick={() => refetch()}>
+                <RefreshCw className="h-4 w-4" />
+                Retry
+              </Button>
+            </div>
+          }
+        />
+      </ProviderWrapper>
     );
   }
 
   return (
     <ProviderWrapper>
-    <div className={`${getContentMargin()} p-6 min-h-full border rounded-xl shadow-2xl transition-all duration-300 mt-12`}>
-      {/* Header */}
-      <div className="mb-6">
-        <div className="flex items-center gap-4 mb-4">
-          <button
-            onClick={() => router.push("/service")}
-            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div>
-            <h1 className="text-2xl font-bold flex items-center gap-2">
-              <ListChecks className="w-6 h-6" />
-              Service Details
-            </h1>
-            <p className="mt-1 text-gray-600">Service ID: #{service.id}</p>
-          </div>
+      <ModulePage>
+        <PageHeader
+          title={service.service_product_name || `Service #${service.id}`}
+          description={`Service #${service.id}`}
+          actions={
+            <div className="flex flex-wrap items-center gap-2 print:hidden">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => router.push("/service")}
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Back
+              </Button>
+              <Button size="sm" variant="outline" onClick={handlePrint}>
+                <Printer className="h-4 w-4" />
+                Print
+              </Button>
+              <Button size="sm" onClick={handleEdit}>
+                <Edit className="h-4 w-4" />
+                Edit
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setShowDeleteConfirm(true)}
+              >
+                <Trash2 className="h-4 w-4" />
+                Delete
+              </Button>
+            </div>
+          }
+        />
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <StatTile
+            label="Cost"
+            value={`৳${Number(service.service_cost || 0).toFixed(2)}`}
+            icon={<DollarSign className="h-5 w-5" />}
+          />
+          <StatTile
+            label="Technician"
+            value={service.assigned_technician || "Unassigned"}
+            icon={<User className="h-5 w-5" />}
+          />
+          <StatTile
+            label="Created"
+            value={
+              service.created_at
+                ? new Date(service.created_at).toLocaleDateString()
+                : "—"
+            }
+            icon={<Calendar className="h-5 w-5" />}
+          />
+          <StatTile
+            label="Status"
+            value={
+              <span className="inline-flex align-middle text-xs font-medium normal-case tracking-normal">
+                <Badge tone={statusTone(service.service_status)} className="gap-1">
+                  {getStatusIcon(service.service_status)}
+                  {formatStatusLabel(service.service_status)}
+                </Badge>
+              </span>
+            }
+          />
         </div>
 
-        <div className="flex justify-between items-center">
-          <div className="flex items-center gap-4">
-            <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(service.service_status)}`}>
-              {getStatusIcon(service.service_status)}
-              {formatStatus(service.service_status)}
-            </span>
-            <span className="text-sm text-gray-600">
-              Service Cost: ৳{Number(service.service_cost).toFixed(2)}
-            </span>
-          </div>
-          <div className="flex gap-2">
-            <button
-              onClick={handlePrint}
-              className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
-            >
-              <FileText className="w-4 h-4" />
-              Print
-            </button>
-            <button
-              onClick={handleEdit}
-              className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
-            >
-              <Edit className="w-4 h-4" />
-              Edit
-            </button>
-            <button
-              onClick={() => setShowDeleteConfirm(true)}
-              className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
-            >
-              <Trash2 className="w-4 h-4" />
-              Delete
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Main Content */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Service Product Information */}
-          <div className="rounded-lg shadow-sm border overflow-hidden">
-            <div className="p-6">
-              <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-                <Package className="w-5 h-5" />
-                Service Product Information
-              </h2>
-              <div className="grid grid-cols-1 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-500 mb-1">
-                    Product Name
-                  </label>
-                  <p className="text-lg font-semibold">{service.service_product_name}</p>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-500 mb-1">
-                    Service Description
-                  </label>
-                  <div className="bg-gray-50 p-4 rounded-lg">
-                    <p className="text-gray-700 whitespace-pre-wrap">{service.service_description}</p>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          {/* Main: service content first */}
+          <div className="space-y-6 lg:col-span-2">
+            <div className="ui-surface overflow-hidden border border-[var(--border)] bg-[var(--surface)]">
+              <div className="p-6">
+                <h2 className="mb-4 flex items-center gap-2 text-xl font-bold">
+                  <Package className="w-5 h-5" />
+                  Service Product
+                </h2>
+                <div className="space-y-4">
+                  <div>
+                    <p className="text-xs text-[var(--text-muted)]">Product Name</p>
+                    <p className="text-lg font-semibold">{service.service_product_name}</p>
+                  </div>
+                  <div>
+                    <p className="mb-1 text-xs text-[var(--text-muted)]">Description</p>
+                    <p className="whitespace-pre-wrap text-sm">
+                      {service.service_description || "No description"}
+                    </p>
                   </div>
                 </div>
               </div>
             </div>
+
+            {service.assigned_technician ? (
+              <div className="ui-surface border border-[var(--border)] bg-[var(--surface)] p-6">
+                <h2 className="mb-4 flex items-center gap-2 text-xl font-bold">
+                  <ListChecks className="w-5 h-5" />
+                  Assignment
+                </h2>
+                <div className="space-y-3">
+                  <div>
+                    <p className="text-xs text-[var(--text-muted)]">Technician</p>
+                    <p className="font-semibold">{service.assigned_technician}</p>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            <div className="ui-surface border border-[var(--border)] bg-[var(--surface)] p-6 print:hidden">
+              <h3 className="mb-4 text-lg font-bold">Quick Actions</h3>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" onClick={handlePrint}>
+                  <FileText className="h-4 w-4" />
+                  Print Report
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => router.push("/service/new")}
+                >
+                  <ListChecks className="h-4 w-4" />
+                  New Service
+                </Button>
+              </div>
+            </div>
           </div>
 
-          {/* Customer Information */}
-          {service.customer_name && (
-            <div className="rounded-lg shadow-sm border overflow-hidden">
-              <div className="p-6">
-                <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-                  <User className="w-5 h-5" />
-                  Customer Information
-                </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Side meta: customer / notes */}
+          <div className="space-y-6">
+            <div className="ui-surface border border-[var(--border)] bg-[var(--surface)] p-6">
+              <h3 className="mb-4 flex items-center gap-2 text-lg font-bold">
+                <User className="w-5 h-5" />
+                Customer
+              </h3>
+              {service.customer_name ? (
+                <div className="space-y-3">
                   <div>
-                    <label className="block text-sm font-medium text-gray-500 mb-1">
-                      Customer Name
-                    </label>
-                    <p className="text-lg font-semibold">{service.customer_name}</p>
+                    <p className="text-xs text-[var(--text-muted)]">Name</p>
+                    <p className="font-semibold">{service.customer_name}</p>
                   </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-500 mb-1">
-                      <Phone className="w-4 h-4 inline mr-1" />
-                      Phone Number
-                    </label>
-                    <p className="text-lg">{service.customer_phone}</p>
-                  </div>
-                  {service.customer_phone && (
+                  {service.customer_phone ? (
                     <div>
-                      <label className="block text-sm font-medium text-gray-500 mb-1">
-                        <Mail className="w-4 h-4 inline mr-1" />
-                        Email Address
-                      </label>
-                      <p className="text-lg">{service.customer_phone}</p>
+                      <p className="text-xs text-[var(--text-muted)] flex items-center gap-1">
+                        <Phone className="h-3 w-3" /> Phone
+                      </p>
+                      <p>{service.customer_phone}</p>
                     </div>
-                  )}
-                  {service.customer_address && (
-                    <div className="md:col-span-2">
-                      <label className="block text-sm font-medium text-gray-500 mb-1">
-                        <MapPin className="w-4 h-4 inline mr-1" />
-                        Address
-                      </label>
-                      <p className="text-lg">{service.customer_address}</p>
+                  ) : null}
+                  {service.customer_address ? (
+                    <div>
+                      <p className="text-xs text-[var(--text-muted)] flex items-center gap-1">
+                        <MapPin className="h-3 w-3" /> Address
+                      </p>
+                      <p>{service.customer_address}</p>
                     </div>
-                  )}
+                  ) : null}
                 </div>
+              ) : (
+                <p className="text-sm text-[var(--text-muted)]">No customer linked</p>
+              )}
+            </div>
+
+            <div className="ui-surface border border-[var(--border)] bg-[var(--surface)] p-6">
+              <h3 className="mb-4 flex items-center gap-2 text-lg font-bold">
+                <FileText className="w-5 h-5" />
+                Service Info
+              </h3>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--text-muted)]">Service ID</span>
+                  <span className="font-mono font-semibold">#{service.id}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--text-muted)]">Cost</span>
+                  <span className="font-semibold text-[var(--accent)]">
+                    ৳{Number(service.service_cost || 0).toFixed(2)}
+                  </span>
+                </div>
+                {service.created_at ? (
+                  <div className="flex items-center justify-between">
+                    <span className="text-[var(--text-muted)]">Created</span>
+                    <span className="text-sm">
+                      {new Date(service.created_at).toLocaleDateString()}
+                    </span>
+                  </div>
+                ) : null}
+                {service.updated_at ? (
+                  <div className="flex items-center justify-between">
+                    <span className="text-[var(--text-muted)]">Updated</span>
+                    <span className="text-sm">
+                      {new Date(service.updated_at).toLocaleDateString()}
+                    </span>
+                  </div>
+                ) : null}
               </div>
             </div>
-          )}
+          </div>
+        </div>
 
-          {/* Service Assigned To */}
-          {service.assigned_technician && (
-            <div className="rounded-lg shadow-sm border overflow-hidden">
+        {/* Delete Confirmation Modal */}
+        {showDeleteConfirm && (
+          <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+            <div className="rounded-lg border max-w-md w-full bg-white">
               <div className="p-6">
-                <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-                  <User className="w-5 h-5" />
-                  Assigned Technician
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="p-2 bg-red-100 rounded-lg">
+                    <Trash2 className="w-6 h-6 text-red-500" />
+                  </div>
+                  <h3 className="text-lg font-bold">Delete Service</h3>
+                </div>
+
+                <p className="text-gray-600 mb-6">
+                  Are you sure you want to delete service for{" "}
+                  <strong>{service.service_product_name}</strong>? This action
+                  cannot be undone and all service records will be permanently
+                  removed.
+                </p>
+
+                <div className="flex justify-end gap-3">
+                  <button
+                    onClick={() => setShowDeleteConfirm(false)}
+                    className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleDelete}
+                    className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600"
+                  >
+                    Delete Service
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Edit Service Modal */}
+        {showEditModal && editFormData && (
+          <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+            <div className="border rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between p-6 border-b">
+                <h2 className="text-xl font-bold flex items-center gap-2">
+                  <Edit className="w-5 h-5" />
+                  Edit Service - #{service.id}
                 </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-500 mb-1">
-                      Technician Name
-                    </label>
-                    <p className="text-lg font-semibold">{service.assigned_technician}</p>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-500 mb-1">
-                      <Mail className="w-4 h-4 inline mr-1" />
-                      Email
-                    </label>
-                    <p className="text-lg">{service.customer_phone}</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Sidebar */}
-        <div className="space-y-6">
-          {/* Cost Summary */}
-          <div className="rounded-lg shadow-sm border p-6">
-            <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-              <DollarSign className="w-5 h-5" />
-              Cost Summary
-            </h3>
-            <div className="space-y-3">
-              <div className="flex justify-between items-center">
-                <span className="text-gray-600">Service Cost</span>
-                <span className="text-2xl font-bold text-blue-600">
-                  ৳{Number(service.service_cost).toFixed(2)}
-                </span>
-              </div>
-              <div className="flex justify-between items-center pt-3 border-t">
-                <span className="text-gray-600">Status</span>
-                <span className={`font-semibold ${
-                  service.service_status?.toLowerCase() === "completed" ? "text-green-600" :
-                  service.service_status?.toLowerCase() === "in progress" || service.service_status?.toLowerCase() === "in_progress" ? "text-blue-600" :
-                  service.service_status?.toLowerCase() === "pending" ? "text-yellow-600" : "text-red-600"
-                }`}>
-                  {formatStatus(service.service_status)}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Service Information */}
-          <div className="rounded-lg shadow-sm border p-6">
-            <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-              <ListChecks className="w-5 h-5" />
-              Service Information
-            </h3>
-            <div className="space-y-3">
-              <div className="flex justify-between items-center">
-                <span className="text-gray-600">Service ID</span>
-                <span className="font-semibold">#{service.id}</span>
-              </div>
-              {service.created_at && (
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Created Date</span>
-                  <span className="text-sm font-medium">
-                    {new Date(service.created_at).toLocaleDateString()}
-                  </span>
-                </div>
-              )}
-              {service.updated_at && (
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Last Updated</span>
-                  <span className="text-sm">
-                    {new Date(service.updated_at).toLocaleDateString()}
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Customer Summary */}
-          {service.customer_name && (
-            <div className="rounded-lg shadow-sm border p-6">
-              <h3 className="text-lg font-bold mb-4">Customer Summary</h3>
-              <div className="space-y-2">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
-                    <User className="w-5 h-5 text-blue-600" />
-                  </div>
-                  <div>
-                    <div className="font-medium">{service.customer_name}</div>
-                    <div className="text-sm text-gray-500">{service.customer_phone}</div>
-                  </div>
-                </div>
-                {service.customer_phone && (
-                  <div className="text-sm text-gray-600 flex items-center gap-1">
-                    <Mail className="w-3 h-3" />
-                    {service.customer_phone}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Quick Actions */}
-          <div className="rounded-lg shadow-sm border p-6">
-            <h3 className="text-lg font-bold mb-4">Quick Actions</h3>
-            <div className="space-y-2">
-              <button
-                onClick={handlePrint}
-                className="w-full text-left p-3 border rounded-lg hover:bg-gray-50 transition-colors flex items-center gap-2"
-              >
-                <FileText className="w-4 h-4" />
-                <div>
-                  <div className="font-medium">Print Service Report</div>
-                  <div className="text-sm text-gray-500">Generate printable report</div>
-                </div>
-              </button>
-              <button
-                onClick={handleEdit}
-                className="w-full text-left p-3 border rounded-lg hover:bg-gray-50 transition-colors flex items-center gap-2"
-              >
-                <Edit className="w-4 h-4" />
-                <div>
-                  <div className="font-medium">Update Service</div>
-                  <div className="text-sm text-gray-500">Edit service details</div>
-                </div>
-              </button>
-              <button
-                onClick={() => router.push("/service/new")}
-                className="w-full text-left p-3 border rounded-lg hover:bg-gray-50 transition-colors flex items-center gap-2"
-              >
-                <ListChecks className="w-4 h-4" />
-                <div>
-                  <div className="font-medium">New Service</div>
-                  <div className="text-sm text-gray-500">Create new service</div>
-                </div>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Delete Confirmation Modal */}
-      {showDeleteConfirm && (
-        <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="rounded-lg border max-w-md w-full bg-white">
-            <div className="p-6">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="p-2 bg-red-100 rounded-lg">
-                  <Trash2 className="w-6 h-6 text-red-500" />
-                </div>
-                <h3 className="text-lg font-bold">Delete Service</h3>
-              </div>
-              
-              <p className="text-gray-600 mb-6">
-                Are you sure you want to delete service for <strong>{service.service_product_name}</strong>? 
-                This action cannot be undone and all service records will be permanently removed.
-              </p>
-
-              <div className="flex justify-end gap-3">
                 <button
-                  onClick={() => setShowDeleteConfirm(false)}
-                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
+                  onClick={() => setShowEditModal(false)}
+                  className="text-gray-400 hover:text-gray-600"
+                >
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+
+              <div className="p-6">
+                <div className="space-y-6">
+                  <div>
+                    <h3 className="text-lg font-medium mb-4 flex items-center gap-2">
+                      <Package className="w-5 h-5" />
+                      Service Product Information
+                    </h3>
+                    <div className="grid grid-cols-1 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Product Name *
+                        </label>
+                        <input
+                          type="text"
+                          value={editFormData.service_product_name}
+                          onChange={(e) =>
+                            handleInputChange("service_product_name", e.target.value)
+                          }
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[var(--accent)]"
+                          placeholder="Enter product name"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Service Description *
+                        </label>
+                        <textarea
+                          value={editFormData.service_description}
+                          onChange={(e) =>
+                            handleInputChange("service_description", e.target.value)
+                          }
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[var(--accent)]"
+                          rows={4}
+                          placeholder="Describe the service required..."
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h3 className="text-lg font-medium mb-4 flex items-center gap-2">
+                      <User className="w-5 h-5" />
+                      Customer Information
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Customer Name
+                        </label>
+                        <input
+                          type="text"
+                          value={editFormData.customer_name}
+                          onChange={(e) =>
+                            handleInputChange("customer_name", e.target.value)
+                          }
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[var(--accent)]"
+                          placeholder="Enter customer name"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Phone Number
+                        </label>
+                        <input
+                          type="text"
+                          value={editFormData.customer_phone}
+                          onChange={(e) =>
+                            handleInputChange("customer_phone", e.target.value)
+                          }
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[var(--accent)]"
+                          placeholder="Enter phone number"
+                        />
+                      </div>
+                      <div className="md:col-span-2">
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Address
+                        </label>
+                        <textarea
+                          value={editFormData.customer_address}
+                          onChange={(e) =>
+                            handleInputChange("customer_address", e.target.value)
+                          }
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[var(--accent)]"
+                          rows={2}
+                          placeholder="Enter customer address"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h3 className="text-lg font-medium mb-4 flex items-center gap-2">
+                      <ListChecks className="w-5 h-5" />
+                      Assignment Information
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Assigned Technician
+                        </label>
+                        <input
+                          type="text"
+                          value={editFormData.assigned_technician}
+                          onChange={(e) =>
+                            handleInputChange("assigned_technician", e.target.value)
+                          }
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[var(--accent)]"
+                          placeholder="Enter technician name"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Service Cost (৳) *
+                        </label>
+                        <input
+                          type="number"
+                          value={editFormData.service_cost}
+                          onChange={(e) =>
+                            handleInputChange(
+                              "service_cost",
+                              parseFloat(e.target.value) || 0
+                            )
+                          }
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[var(--accent)]"
+                          placeholder="0.00"
+                          step="0.01"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Status *
+                        </label>
+                        <select
+                          value={editFormData.service_status}
+                          onChange={(e) =>
+                            handleInputChange("service_status", e.target.value)
+                          }
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[var(--accent)]"
+                        >
+                          <option value="pending">Pending</option>
+                          <option value="in_progress">In Progress</option>
+                          <option value="completed">Completed</option>
+                          <option value="cancelled">Cancelled</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 p-6 border-t bg-gray-50">
+                <button
+                  onClick={() => setShowEditModal(false)}
+                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
                 >
                   Cancel
                 </button>
                 <button
-                  onClick={handleDelete}
-                  className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600"
+                  onClick={handleSaveEdit}
+                  className="px-4 py-2 bg-[var(--accent)] text-white rounded-lg hover:bg-[var(--accent)] transition-colors"
                 >
-                  Delete Service
+                  Update Service
                 </button>
               </div>
             </div>
           </div>
-        </div>
-      )}
-
-      {/* Edit Service Modal */}
-      {showEditModal && editFormData && (
-        <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="border rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between p-6 border-b">
-              <h2 className="text-xl font-bold flex items-center gap-2">
-                <Edit className="w-5 h-5" />
-                Edit Service - #{service.id}
-              </h2>
-              <button
-                onClick={() => setShowEditModal(false)}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-6 h-6" />
-              </button>
-            </div>
-            
-            <div className="p-6">
-              <div className="space-y-6">
-                {/* Service Product Information */}
-                <div>
-                  <h3 className="text-lg font-medium mb-4 flex items-center gap-2">
-                    <Package className="w-5 h-5" />
-                    Service Product Information
-                  </h3>
-                  <div className="grid grid-cols-1 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Product Name *
-                      </label>
-                      <input
-                        type="text"
-                        value={editFormData.service_product_name}
-                        onChange={(e) => handleInputChange('service_product_name', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                        placeholder="Enter product name"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Service Description *
-                      </label>
-                      <textarea
-                        value={editFormData.service_description}
-                        onChange={(e) => handleInputChange('service_description', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                        rows={4}
-                        placeholder="Describe the service required..."
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Customer Information */}
-                <div>
-                  <h3 className="text-lg font-medium mb-4 flex items-center gap-2">
-                    <User className="w-5 h-5" />
-                    Customer Information
-                  </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Customer Name
-                      </label>
-                      <input
-                        type="text"
-                        value={editFormData.customer_name}
-                        onChange={(e) => handleInputChange('customer_name', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                        placeholder="Enter customer name"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Phone Number
-                      </label>
-                      <input
-                        type="text"
-                        value={editFormData.customer_phone}
-                        onChange={(e) => handleInputChange('customer_phone', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                        placeholder="Enter phone number"
-                      />
-                    </div>
-                    <div className="md:col-span-2">
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Address
-                      </label>
-                      <textarea
-                        value={editFormData.customer_address}
-                        onChange={(e) => handleInputChange('customer_address', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                        rows={2}
-                        placeholder="Enter customer address"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Assignment Information */}
-                <div>
-                  <h3 className="text-lg font-medium mb-4 flex items-center gap-2">
-                    <ListChecks className="w-5 h-5" />
-                    Assignment Information
-                  </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Assigned Technician
-                      </label>
-                      <input
-                        type="text"
-                        value={editFormData.assigned_technician}
-                        onChange={(e) => handleInputChange('assigned_technician', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                        placeholder="Enter technician name"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Service Cost (৳) *
-                      </label>
-                      <input
-                        type="number"
-                        value={editFormData.service_cost}
-                        onChange={(e) => handleInputChange('service_cost', parseFloat(e.target.value) || 0)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                        placeholder="0.00"
-                        step="0.01"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Status *
-                      </label>
-                      <select
-                        value={editFormData.service_status}
-                        onChange={(e) => handleInputChange('service_status', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                      >
-                        <option value="pending">Pending</option>
-                        <option value="in_progress">In Progress</option>
-                        <option value="completed">Completed</option>
-                        <option value="cancelled">Cancelled</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            
-            <div className="flex justify-end gap-3 p-6 border-t bg-gray-50">
-              <button
-                onClick={() => setShowEditModal(false)}
-                className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSaveEdit}
-                className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
-              >
-                Update Service
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+        )}
+      </ModulePage>
     </ProviderWrapper>
   );
 };

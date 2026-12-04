@@ -23,9 +23,26 @@ import {
   useCreatePurchaseMutation,
   useUpdatePurchaseMutation,
   useDeletePurchaseMutation,
+  useGetMeQuery,
 } from "@/state/api";
+import { getAuthUserId, unwrapAuthUser } from "@/lib/authUser";
 import { Provider } from "react-redux";
 import ProviderWrapper from "../(components)/ProviderWrapper";
+import {
+  ModulePage,
+  PageHeader,
+  StatTile,
+  DataToolbar,
+  AppTable,
+  EmptyState,
+  LoadingBlock,
+  ErrorBlock,
+  PaginationBar,
+  Badge,
+  Select,
+  Button,
+} from "@/components/ui";
+import { statusTone, formatStatusLabel } from "@/lib/statusTone";
 
 // Use the types from your API instead of redefining them locally
 type Purchase = import("@/state/api").Purchase;
@@ -60,7 +77,9 @@ const PurchasesPage = () => {
   const isSidebarCollapsed = useAppSelector(
     (state) => state.global.isSidebarCollapsed
   );
-  const isDarkMode = useAppSelector((state) => state.global.isDarkMode);
+  const { isAuthenticated, user: authUser } = useAppSelector(
+    (state) => state.auth,
+  );
 
   // API calls
   const {
@@ -69,6 +88,10 @@ const PurchasesPage = () => {
     error,
     refetch,
   } = useGetPurchasesQuery();
+  const { data: meData } = useGetMeQuery(undefined, {
+    skip: !isAuthenticated && !authUser,
+  });
+  const currentUserId = getAuthUserId(meData, authUser, unwrapAuthUser(meData));
 
   const [createPurchase] = useCreatePurchaseMutation();
   const [updatePurchase] = useUpdatePurchaseMutation();
@@ -155,8 +178,8 @@ const PurchasesPage = () => {
         total: item.quantity * Number(item.unitPrice),
       })),
       notes: purchase.note || undefined,
-      created_at: purchase.created_at,
-      updated_at: purchase.updated_at,
+      created_at: purchase.created_at || purchase.createdAt || "",
+      updated_at: purchase.updated_at || purchase.updatedAt || "",
     };
   };
 
@@ -209,18 +232,29 @@ const PurchasesPage = () => {
 
   const handleSavePurchase = async (formData: any) => {
     try {
+      if (!currentUserId) {
+        alert("Please log in before creating a purchase.");
+        return;
+      }
+
+      const serials = String(formData.serials || "")
+        .split(/[\n,]+/)
+        .map((s: string) => s.trim())
+        .filter(Boolean);
+
       const purchaseData = {
         totalAmount: parseFloat(formData.total_amount),
         totalPaid: parseFloat(formData.total_paid || 0),
         dueDate: formData.due_date || new Date().toISOString(),
         note: formData.notes || "",
         supplier_id: parseInt(formData.supplier_id),
-        user_id: 1, // You'll need to get this from auth context
+        user_id: currentUserId,
         items: [
           {
             product_id: parseInt(formData.product_id),
             quantity: parseInt(formData.quantity),
             unitPrice: parseFloat(formData.price),
+            ...(serials.length > 0 ? { serials } : {}),
           },
         ],
       };
@@ -251,489 +285,224 @@ const PurchasesPage = () => {
   );
   const totalPages = Math.ceil(filteredPurchases.length / itemsPerPage);
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "received":
-        return "bg-green-100 text-green-800";
-      case "pending":
-        return "bg-yellow-100 text-yellow-800";
-      case "cancelled":
-        return "bg-red-100 text-red-800";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
-  };
-
-  const getPaymentStatusColor = (status: string) => {
-    switch (status) {
-      case "paid":
-        return "bg-green-100 text-green-800";
-      case "pending":
-        return "bg-yellow-100 text-yellow-800";
-      case "overdue":
-        return "bg-red-100 text-red-800";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
-  };
-
   if (isLoading) {
     return (
-      <div
-        className={`${getContentMargin()} p-6 min-h-screen bg-gray-50 flex items-center justify-center`}
-      >
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading purchases...</p>
-        </div>
-      </div>
+      <ProviderWrapper>
+        <LoadingBlock label="Loading purchases…" />
+      </ProviderWrapper>
     );
   }
 
   if (error) {
     return (
-      <div
-        className={`${getContentMargin()} p-6 min-h-screen bg-gray-50 flex items-center justify-center`}
-      >
-        <div className="text-center">
-          <PackagePlus className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-red-800 mb-2">
-            Error Loading Purchases
-          </h3>
-          <p className="text-red-600 mb-4">
-            Failed to load purchases. Please try again.
-          </p>
-          <button
-            onClick={refetch}
-            className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg"
-          >
-            Retry
-          </button>
-        </div>
-      </div>
+      <ProviderWrapper>
+        <ErrorBlock
+          title="Error loading purchases"
+          description="Failed to load purchases. Please try again."
+          onRetry={() => refetch()}
+        />
+      </ProviderWrapper>
     );
   }
 
   return (
     <ProviderWrapper>
-      <div
-        className={`${getContentMargin()} p-6 min-h-full border rounded-xl shadow-2xl transition-all duration-300 mt-12`}
-      >
-        {/* Header */}
-        <div className="mb-6">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between">
-            <div>
-              <h1 className="text-2xl font-bold flex items-center gap-2">
-                <PackagePlus className="w-6 h-6" />
-                Purchases
-              </h1>
-              <p className="mt-1">Manage your purchase transactions</p>
-            </div>
-            {/* <button
-              onClick={handleNewPurchase}
-              className="mt-4 md:mt-0 bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
+      <ModulePage>
+        <PageHeader
+          title="Purchases"
+          description="Supplier receipts and stock intake"
+          actions={
+            <Button size="sm" onClick={handleNewPurchase}>
+              <Plus className="h-4 w-4" />
+              New purchase
+            </Button>
+          }
+        />
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <StatTile
+            label="Purchases"
+            value={purchases.length}
+            icon={<PackagePlus className="h-5 w-5" />}
+          />
+          <StatTile
+            label="Pending"
+            value={
+              purchases.filter(
+                (p: Purchase) =>
+                  getPurchaseDisplayData(p).status === "pending",
+              ).length
+            }
+            icon={<Calendar className="h-5 w-5" />}
+          />
+          <StatTile
+            label="Total cost"
+            value={`৳${purchases
+              .reduce(
+                (sum: number, purchase: { totalAmount: number }) =>
+                  sum + Number(purchase.totalAmount),
+                0,
+              )
+              .toLocaleString()}`}
+            icon={<DollarSign className="h-5 w-5" />}
+          />
+        </div>
+
+        <DataToolbar
+          search={searchTerm}
+          onSearchChange={(v) => {
+            setSearchTerm(v);
+            setCurrentPage(1);
+          }}
+          searchPlaceholder="Search by invoice or supplier…"
+          filters={
+            <Select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-40"
             >
-              <Plus className="w-4 h-4" />
-              New Purchase
-            </button> */}
-          </div>
-        </div>
-
-        {/* Stats Cards */}
-<div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-  {/* Total Purchases Card - Blue */}
-  <div className={`rounded-lg p-4 shadow-sm border transition-all duration-300 hover:shadow-md ${
-    isDarkMode
-      ? "bg-blue-900/30 border-blue-800 text-white"
-      : "bg-blue-50 border-blue-200 text-blue-900"
-  }`}>
-    <div className="flex items-center justify-between">
-      <div>
-        <p className="text-sm font-medium">Total Purchases</p>
-        <p className="text-2xl font-bold mt-2">{purchases.length}</p>
-      </div>
-      <div className={`p-3 rounded-lg ${
-        isDarkMode ? "bg-blue-800/50" : "bg-blue-100"
-      }`}>
-        <PackagePlus className={`w-6 h-6 ${
-          isDarkMode ? "text-blue-300" : "text-blue-600"
-        }`} />
-      </div>
-    </div>
-  </div>
-
-  {/* Received Card - Green */}
-  <div className={`rounded-lg p-4 shadow-sm border transition-all duration-300 hover:shadow-md ${
-    isDarkMode
-      ? "bg-green-900/30 border-green-800 text-white"
-      : "bg-green-50 border-green-200 text-green-900"
-  }`}>
-    <div className="flex items-center justify-between">
-      <div>
-        <p className="text-sm font-medium">Received</p>
-        <p className="text-2xl font-bold mt-2">
-          {
-            purchases.filter(
-              (p: Purchase) =>
-                getPurchaseDisplayData(p).status === "received"
-            ).length
+              <option value="all">All status</option>
+              <option value="received">Received</option>
+              <option value="pending">Pending</option>
+              <option value="cancelled">Cancelled</option>
+            </Select>
           }
-        </p>
-      </div>
-      <div className={`p-3 rounded-lg ${
-        isDarkMode ? "bg-green-800/50" : "bg-green-100"
-      }`}>
-        <Package className={`w-6 h-6 ${
-          isDarkMode ? "text-green-300" : "text-green-600"
-        }`} />
-      </div>
-    </div>
-  </div>
+        />
 
-  {/* Pending Card - Orange */}
-  <div className={`rounded-lg p-4 shadow-sm border transition-all duration-300 hover:shadow-md ${
-    isDarkMode
-      ? "bg-orange-900/30 border-orange-800 text-white"
-      : "bg-orange-50 border-orange-200 text-orange-900"
-  }`}>
-    <div className="flex items-center justify-between">
-      <div>
-        <p className="text-sm font-medium">Pending</p>
-        <p className="text-2xl font-bold mt-2">
-          {
-            purchases.filter(
-              (p: Purchase) =>
-                getPurchaseDisplayData(p).status === "pending"
-            ).length
+        <AppTable
+          rows={currentPurchases}
+          getKey={(p) => p.id}
+          onRowClick={(p) => router.push(`/purchase/${p.id}`)}
+          empty={
+            <EmptyState
+              icon={<PackagePlus className="h-10 w-10" />}
+              title="No purchases found"
+              description={
+                searchTerm || statusFilter !== "all"
+                  ? "Try adjusting search or filters"
+                  : "No purchases recorded yet"
+              }
+            />
           }
-        </p>
-      </div>
-      <div className={`p-3 rounded-lg ${
-        isDarkMode ? "bg-orange-800/50" : "bg-orange-100"
-      }`}>
-        <Calendar className={`w-6 h-6 ${
-          isDarkMode ? "text-orange-300" : "text-orange-600"
-        }`} />
-      </div>
-    </div>
-  </div>
-
-  {/* Total Cost Card - Purple */}
-  <div className={`rounded-lg p-4 shadow-sm border transition-all duration-300 hover:shadow-md ${
-    isDarkMode
-      ? "bg-purple-900/30 border-purple-800 text-white"
-      : "bg-purple-50 border-purple-200 text-purple-900"
-  }`}>
-    <div className="flex items-center justify-between">
-      <div>
-        <p className="text-sm font-medium">Total Cost</p>
-        <p className="text-2xl font-bold mt-2">
-          ৳
-          {purchases.reduce(
-            (sum: number, purchase: { totalAmount: any }) =>
-              sum + Number(purchase.totalAmount),
-            0
-          )}
-        </p>
-      </div>
-      <div className={`p-3 rounded-lg ${
-        isDarkMode ? "bg-purple-800/50" : "bg-purple-100"
-      }`}>
-        <DollarSign className={`w-6 h-6 ${
-          isDarkMode ? "text-purple-300" : "text-purple-600"
-        }`} />
-      </div>
-    </div>
-  </div>
-</div>
-
-        {/* Filters and Search */}
-        <div className="rounded-lg shadow-sm border mb-6">
-          <div className="p-4">
-            <div className="flex flex-col md:flex-row gap-4">
-              <div className="flex-1">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" />
-                  <input
-                    type="text"
-                    placeholder="Search by invoice or supplier..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                  />
-                </div>
-              </div>
-
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setShowStatusFilter(!showStatusFilter)}
-                  className="flex items-center justify-between px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+          columns={[
+            {
+              key: "invoice",
+              header: "Invoice",
+              render: (purchase) => {
+                const displayData = getPurchaseDisplayData(purchase);
+                return (
+                  <span className="font-mono text-[var(--accent)]">
+                    {displayData.invoice_number}
+                  </span>
+                );
+              },
+            },
+            {
+              key: "supplier",
+              header: "Supplier",
+              render: (purchase) =>
+                getPurchaseDisplayData(purchase).supplier_name,
+            },
+            {
+              key: "date",
+              header: "Date",
+              render: (purchase) =>
+                new Date(
+                  getPurchaseDisplayData(purchase).date,
+                ).toLocaleDateString(),
+            },
+            {
+              key: "amount",
+              header: "Amount",
+              render: (purchase) =>
+                `৳${getPurchaseDisplayData(purchase).total_amount}`,
+            },
+            {
+              key: "status",
+              header: "Status",
+              render: (purchase) => {
+                const status = getPurchaseDisplayData(purchase).status;
+                return (
+                  <Badge tone={statusTone(status)}>
+                    {formatStatusLabel(status)}
+                  </Badge>
+                );
+              },
+            },
+            {
+              key: "payment",
+              header: "Payment",
+              hideOnMobile: true,
+              render: (purchase) => {
+                const payment =
+                  getPurchaseDisplayData(purchase).payment_status;
+                return (
+                  <Badge tone={statusTone(payment)}>
+                    {formatStatusLabel(payment)}
+                  </Badge>
+                );
+              },
+            },
+            {
+              key: "actions",
+              header: "Actions",
+              hideOnMobile: true,
+              render: (purchase) => (
+                <div
+                  className="flex items-center gap-1"
+                  onClick={(e) => e.stopPropagation()}
                 >
-                  <span>{getFilterDisplayText()}</span>
-                  <ChevronDown className="w-4 h-4" />
-                </button>
-                {showStatusFilter && (
-                  <ul className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg">
-                    <li>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setStatusFilter("all");
-                          setShowStatusFilter(false);
-                        }}
-                        className="w-full text-left px-4 py-2 hover:bg-gray-100"
-                      >
-                        All Status
-                      </button>
-                    </li>
-                    <li>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setStatusFilter("received");
-                          setShowStatusFilter(false);
-                        }}
-                        className="w-full text-left px-4 py-2 hover:bg-gray-100"
-                      >
-                        Received
-                      </button>
-                    </li>
-                    <li>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setStatusFilter("pending");
-                          setShowStatusFilter(false);
-                        }}
-                        className="w-full text-left px-4 py-2 hover:bg-gray-100"
-                      >
-                        Pending
-                      </button>
-                    </li>
-                    <li>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setStatusFilter("cancelled");
-                          setShowStatusFilter(false);
-                        }}
-                        className="w-full text-left px-4 py-2 hover:bg-gray-100"
-                      >
-                        Cancelled
-                      </button>
-                    </li>
-                  </ul>
-                )}
-              </div>
-
-              <div className="flex gap-2">
-                <button className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 flex items-center gap-2">
-                  <Filter className="w-4 h-4" />
-                  Filter
-                </button>
-                <button className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 flex items-center gap-2">
-                  <Download className="w-4 h-4" />
-                  Export
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Purchases Table */}
-        <div className="rounded-lg shadow-sm border overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="border-b">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                    Invoice
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                    Supplier
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                    Date
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                    Amount
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                    Payment
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {currentPurchases.map((purchase) => {
-                  const displayData = getPurchaseDisplayData(purchase);
-                  return (
-                    <tr key={purchase.id} className="hover:bg-gray-50">
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div
-                          className="text-sm font-medium text-blue-600 cursor-pointer hover:underline"
-                          onClick={() =>
-                            router.push(`/purchase/${purchase.id}`)
-                          }
-                        >
-                          {displayData.invoice_number}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm">
-                          {displayData.supplier_name}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm">
-                          {new Date(displayData.date).toLocaleDateString()}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm font-medium">
-                          ৳{displayData.total_amount}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(
-                            displayData.status
-                          )}`}
-                        >
-                          {displayData.status}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getPaymentStatusColor(
-                            displayData.payment_status
-                          )}`}
-                        >
-                          {displayData.payment_status}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() =>
-                              router.push(`/purchase/${purchase.id}`)
-                            }
-                            className="text-green-600 hover:text-green-900 p-1 rounded hover:bg-green-50"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleEditPurchase(purchase)}
-                            className="text-blue-600 hover:text-blue-900 p-1 rounded hover:bg-blue-50"
-                          >
-                            <Edit className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleDeletePurchase(purchase.id)}
-                            className="text-red-600 hover:text-red-900 p-1 rounded hover:bg-red-50"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-
-            {currentPurchases.length === 0 && (
-              <div className="text-center py-12">
-                <PackagePlus className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                <h3 className="text-lg font-medium text-gray-900 mb-2">
-                  No purchases found
-                </h3>
-                <p className="text-gray-500 mb-4">
-                  {searchTerm || statusFilter !== "all"
-                    ? "Try adjusting your search or filters"
-                    : "Get started by creating your first purchase"}
-                </p>
-                {!searchTerm && statusFilter === "all" && (
                   <button
-                    onClick={handleNewPurchase}
-                    className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 mx-auto"
+                    type="button"
+                    onClick={() => router.push(`/purchase/${purchase.id}`)}
+                    className="rounded p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--accent)] cursor-pointer"
+                    title="View"
                   >
-                    <Plus className="w-4 h-4" />
-                    New Purchase
+                    <Eye className="h-4 w-4" />
                   </button>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="px-6 py-4 border-t bg-gray-50">
-              <div className="flex items-center justify-between">
-                <div className="text-sm text-gray-700">
-                  Showing {indexOfFirstItem + 1} to{" "}
-                  {Math.min(indexOfLastItem, filteredPurchases.length)} of{" "}
-                  {filteredPurchases.length} results
-                </div>
-                <div className="flex gap-1">
                   <button
-                    onClick={() =>
-                      setCurrentPage((prev) => Math.max(prev - 1, 1))
-                    }
-                    disabled={currentPage === 1}
-                    className="px-3 py-1 border rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                    type="button"
+                    onClick={() => handleEditPurchase(purchase)}
+                    className="rounded p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--accent)] cursor-pointer"
+                    title="Edit"
                   >
-                    Previous
+                    <Edit className="h-4 w-4" />
                   </button>
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map(
-                    (page) => (
-                      <button
-                        key={page}
-                        onClick={() => setCurrentPage(page)}
-                        className={`px-3 py-1 border rounded-lg ${
-                          currentPage === page
-                            ? "bg-blue-500 text-white border-blue-500"
-                            : "hover:bg-gray-100"
-                        }`}
-                      >
-                        {page}
-                      </button>
-                    )
-                  )}
                   <button
-                    onClick={() =>
-                      setCurrentPage((prev) => Math.min(prev + 1, totalPages))
-                    }
-                    disabled={currentPage === totalPages}
-                    className="px-3 py-1 border rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                    type="button"
+                    onClick={() => handleDeletePurchase(purchase.id)}
+                    className="rounded p-1.5 text-[var(--text-muted)] hover:bg-[var(--danger-muted)] hover:text-[var(--danger)] cursor-pointer"
+                    title="Delete"
                   >
-                    Next
+                    <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+              ),
+            },
+          ]}
+        />
+
+        <PaginationBar
+          page={currentPage}
+          totalPages={totalPages || 1}
+          onPageChange={setCurrentPage}
+        />
 
       {/* Purchase Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="rounded-lg border shadow-xl w-full max-w-4xl max-h-[90vh] overflow-hidden">
-            <div className="flex items-center justify-between p-6 border-b">
+          <div className="w-full max-w-4xl max-h-[90vh] overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] shadow-xl">
+            <div className="flex items-center justify-between border-b border-[var(--border)] p-6">
               <h2 className="text-xl font-semibold flex items-center gap-2">
                 <PackagePlus className="w-5 h-5" />
                 {editingPurchase ? "Edit Purchase" : "New Purchase"}
               </h2>
               <button
                 onClick={handleCloseModal}
-                className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                className="p-2 hover:bg-[var(--bg-muted)] rounded-lg transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -751,7 +520,7 @@ const PurchasesPage = () => {
               >
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                       Invoice Number
                     </label>
                     <input
@@ -764,26 +533,26 @@ const PurchasesPage = () => {
                               .padStart(3, "0")}`
                           : `PUR-${Date.now()}`
                       }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]"
                       readOnly
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                       Supplier ID
                     </label>
                     <input
                       type="number"
                       name="supplier_id"
                       defaultValue={editingPurchase?.supplier_id}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]"
                       required
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                       Due Date
                     </label>
                     <input
@@ -794,13 +563,13 @@ const PurchasesPage = () => {
                           ? formatDateForInput(editingPurchase.dueDate)
                           : formatDateForInput(new Date().toISOString())
                       }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]"
                       required
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                       Total Amount
                     </label>
                     <input
@@ -812,13 +581,13 @@ const PurchasesPage = () => {
                           ? Number(editingPurchase.totalAmount)
                           : ""
                       }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]"
                       required
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                       Total Paid
                     </label>
                     <input
@@ -828,21 +597,21 @@ const PurchasesPage = () => {
                       defaultValue={
                         editingPurchase ? Number(editingPurchase.totalPaid) : 0
                       }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]"
                       required
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                     Notes
                   </label>
                   <textarea
                     name="notes"
                     defaultValue={editingPurchase?.note || ""}
                     rows={3}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                    className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]"
                   />
                 </div>
 
@@ -856,31 +625,31 @@ const PurchasesPage = () => {
                         className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 border rounded-lg"
                       >
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                          <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                             Product ID
                           </label>
                           <input
                             type="number"
                             name="product_id"
                             defaultValue={item.product_id}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                            className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]"
                             required
                           />
                         </div>
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                          <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                             Quantity
                           </label>
                           <input
                             type="number"
                             name="quantity"
                             defaultValue={item.quantity}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                            className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]"
                             required
                           />
                         </div>
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                          <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                             Price
                           </label>
                           <input
@@ -888,50 +657,66 @@ const PurchasesPage = () => {
                             name="price"
                             step="0.01"
                             defaultValue={Number(item.unitPrice)}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                            className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]"
                             required
                           />
                         </div>
                       </div>
                     ))}
                     {!editingPurchase && (
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 border rounded-lg">
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
-                            Product ID
-                          </label>
-                          <input
-                            type="number"
-                            name="product_id"
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                            placeholder="Product ID"
-                            required
-                          />
+                      <div className="space-y-4 p-4 border rounded-lg">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          <div>
+                            <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
+                              Product ID
+                            </label>
+                            <input
+                              type="number"
+                              name="product_id"
+                              className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]"
+                              placeholder="Product ID"
+                              required
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
+                              Quantity
+                            </label>
+                            <input
+                              type="number"
+                              name="quantity"
+                              className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]"
+                              placeholder="Quantity"
+                              required
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
+                              Price
+                            </label>
+                            <input
+                              type="number"
+                              name="price"
+                              step="0.01"
+                              className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]"
+                              placeholder="Price"
+                              required
+                            />
+                          </div>
                         </div>
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
-                            Quantity
+                          <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
+                            Serials (serialized products)
                           </label>
-                          <input
-                            type="number"
-                            name="quantity"
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                            placeholder="Quantity"
-                            required
+                          <textarea
+                            name="serials"
+                            rows={3}
+                            placeholder="One serial per line (or comma-separated). Leave blank to auto-generate."
+                            className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]"
                           />
-                        </div>
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
-                            Price
-                          </label>
-                          <input
-                            type="number"
-                            name="price"
-                            step="0.01"
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                            placeholder="Price"
-                            required
-                          />
+                          <p className="text-xs text-[var(--text-muted)] mt-1">
+                            Required count must match quantity when provided. Blank = auto serials for serialized stock.
+                          </p>
                         </div>
                       </div>
                     )}
@@ -942,13 +727,13 @@ const PurchasesPage = () => {
                   <button
                     type="button"
                     onClick={handleCloseModal}
-                    className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                    className="px-4 py-2 border border-[var(--border)] rounded-lg hover:bg-[var(--bg-muted)] transition-colors"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors flex items-center gap-2"
+                    className="px-4 py-2 bg-[var(--accent)] text-[var(--accent-fg)] rounded-lg hover:bg-[var(--accent)] transition-colors flex items-center gap-2"
                   >
                     {editingPurchase ? "Update Purchase" : "Create Purchase"}
                   </button>
@@ -958,6 +743,7 @@ const PurchasesPage = () => {
           </div>
         </div>
       )}
+      </ModulePage>
     </ProviderWrapper>
   );
 };

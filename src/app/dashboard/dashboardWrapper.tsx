@@ -1,70 +1,75 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import Navbar from "@/app/(components)/Navbar";
 import Sidebar from "@/app/(components)/Sidebar";
-import StoreProvider, { useAppSelector } from "../redux";
-import Footer from "../Footer/page";
+import { useAppDispatch, useAppSelector } from "../redux";
 import AuthGuard from "../(components)/AuthGuard";
 import { useSelector } from "react-redux";
 import { RootState } from "@/app/redux";
 import { usePathname } from "next/navigation";
-
-interface DashboardWrapperProps {
-  children: React.ReactNode;
-}
+import { setIsPOSPanelOpen } from "@/state";
+import { cn } from "@/components/ui";
 
 const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
+  const dispatch = useAppDispatch();
   const { isAuthenticated } = useSelector((state: RootState) => state.auth);
   const isSidebarCollapsed = useAppSelector(
-    (state) => state.global.isSidebarCollapsed
+    (state) => state.global.isSidebarCollapsed,
   );
   const isDarkMode = useAppSelector((state) => state.global.isDarkMode);
-  const showPanel = useAppSelector((state) => state.global.isPOSPanelOpen);
   const pathname = usePathname();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  // console.log("🔐 DashboardWrapper:", { isAuthenticated, pathname });
+  const isPosRoute = pathname === "/pos" || pathname.startsWith("/pos/");
 
   useEffect(() => {
-    if (isDarkMode) {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.add("light");
-    }
+    document.documentElement.classList.toggle("dark", isDarkMode);
+    document.documentElement.classList.toggle("light", !isDarkMode);
   }, [isDarkMode]);
+
+  // Ensure legacy overlay flag stays closed
+  useEffect(() => {
+    dispatch(setIsPOSPanelOpen(false));
+  }, [pathname, dispatch]);
 
   const publicRoutes = ["/login", "/register"];
   const isPublicRoute = publicRoutes.includes(pathname);
 
   if (isPublicRoute || !isAuthenticated) {
-    console.log(
-      "🔐 Public route or not authenticated, rendering without dashboard layout"
-    );
     return <>{children}</>;
   }
 
+  // Full-page POS: shell-less
+  if (isPosRoute) {
+    return (
+      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+        {children}
+      </div>
+    );
+  }
+
   return (
-    <div
-      className={`${
-        isDarkMode ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"
-      } flex w-full min-h-screen transition-colors`}
-    >
-      {!showPanel && <Sidebar />}
+    <div className="flex min-h-screen w-full bg-[var(--bg)] text-[var(--text)] transition-colors">
+      <Sidebar
+        mobileOpen={mobileNavOpen}
+        onMobileClose={() => setMobileNavOpen(false)}
+      />
       <main
-        className={`flex flex-col w-full h-full transition-all duration-300 ${
-          isSidebarCollapsed ? "md:pl-12" : "md:pl-60"
-        }`}
+        className={cn(
+          "flex min-h-screen w-full flex-col transition-[padding] duration-200 print:pl-0",
+          "md:pl-14",
+          isSidebarCollapsed ? "lg:pl-14" : "lg:pl-60",
+        )}
       >
-        <Navbar />
-        <div className="flex-1 p-6">{children}</div>
-        {!showPanel && <Footer />}
+        <Navbar onMenuClick={() => setMobileNavOpen(true)} />
+        <div className="flex-1 p-4 sm:p-6 print:p-0">{children}</div>
       </main>
     </div>
   );
 };
 
 const DashboardWrapper = ({ children }: { children: React.ReactNode }) => {
-  console.log("🔐 DashboardWrapper rendered");
   return (
     <AuthGuard>
       <DashboardLayout>{children}</DashboardLayout>

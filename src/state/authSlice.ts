@@ -38,7 +38,10 @@ export const fetchUserData = createAsyncThunk(
         return rejectWithValue("No token found");
       }
 
-      const response = await fetch("/api/auth/me", {
+      const base =
+        process.env.NEXT_PUBLIC_API_BASE_URL ||
+        "http://127.0.0.1:3001/api";
+      const response = await fetch(`${base}/auth/me`, {
         method: "GET",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -51,7 +54,7 @@ export const fetchUserData = createAsyncThunk(
       }
 
       const data = await response.json();
-      return data;
+      return data?.user ?? data;
     } catch (error: any) {
       return rejectWithValue(error.message || "Failed to fetch user");
     }
@@ -97,12 +100,18 @@ const authSlice = createSlice({
     ) => {
       const { user, token } = action.payload;
 
-      // The backend returns role as a string
+      const roleName =
+        user?.Roles?.name ||
+        (typeof user?.role === "string" ? user.role : "") ||
+        "";
+      const roleId =
+        Number(user?.role_id ?? user?.Roles?.id ?? 0) || 0;
+
       const normalizedUser: User = {
         id: user.id,
         name: user.name,
         email: user.email,
-        role_id: user.role_id || user.role || 0, // Directly use the string role
+        role_id: roleId,
         status: user.status || "Active",
         created_at: user.createdAt || user.created_at,
         updated_at: user.updatedAt || user.updated_at,
@@ -110,9 +119,9 @@ const authSlice = createSlice({
         address: user.address,
         userId: user.userId || user.user_id,
         Roles: {
-          id: 0,
-          name: ""
-        }
+          id: roleId || user?.Roles?.id || 0,
+          name: roleName,
+        },
       };
 
       state.user = normalizedUser;
@@ -120,6 +129,7 @@ const authSlice = createSlice({
       state.isAuthenticated = true;
       state.isLoading = false;
       state.initialized = true;
+      state.error = null;
 
       if (typeof window !== "undefined") {
         localStorage.setItem("token", token);
@@ -152,6 +162,7 @@ const authSlice = createSlice({
     },
     setInitialized: (state) => {
       state.initialized = true;
+      state.isLoading = false;
     },
     clearError: (state) => {
       state.error = null;
@@ -164,13 +175,34 @@ const authSlice = createSlice({
         state.error = null;
       })
       .addCase(fetchUserData.fulfilled, (state, action) => {
+        const user = action.payload;
+        const roleName = user?.Roles?.name || "";
+        const roleId = Number(user?.role_id ?? user?.Roles?.id ?? 0) || 0;
+        const normalizedUser: User = {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role_id: roleId,
+          status: user.status || "Active",
+          created_at: user.createdAt || user.created_at,
+          updated_at: user.updatedAt || user.updated_at,
+          phone: user.phone,
+          address: user.address,
+          userId: user.userId || user.user_id,
+          Roles: {
+            id: roleId || user?.Roles?.id || 0,
+            name: roleName,
+          },
+        };
+
         state.isLoading = false;
-        state.user = action.payload;
+        state.user = normalizedUser;
         state.isAuthenticated = true;
         state.initialized = true;
+        state.error = null;
 
         if (typeof window !== "undefined") {
-          localStorage.setItem("user", JSON.stringify(action.payload));
+          localStorage.setItem("user", JSON.stringify(normalizedUser));
         }
       })
       .addCase(fetchUserData.rejected, (state, action) => {
@@ -178,6 +210,7 @@ const authSlice = createSlice({
         state.isAuthenticated = false;
         state.user = null;
         state.token = null;
+        state.initialized = true;
         state.error = action.payload as string;
 
         if (typeof window !== "undefined") {

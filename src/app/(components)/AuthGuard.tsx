@@ -1,4 +1,5 @@
 "use client";
+
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useSelector } from "react-redux";
@@ -8,81 +9,64 @@ interface AuthGuardProps {
   children: React.ReactNode;
 }
 
+const PUBLIC_ROUTES = ["/login", "/register"];
+
 const AuthGuard = ({ children }: AuthGuardProps) => {
   const router = useRouter();
   const pathname = usePathname();
-  const { isAuthenticated, isLoading } = useSelector((state: RootState) => state.auth);
-  const [isChecking, setIsChecking] = useState(true);
+  const { isAuthenticated, isLoading, initialized } = useSelector(
+    (state: RootState) => state.auth,
+  );
+  const [ready, setReady] = useState(false);
 
-  console.log('🔐 AuthGuard state:', { 
-    isAuthenticated, 
-    isLoading, 
-    pathname,
-    isChecking 
-  });
-
-  // Define public routes that don't require authentication
-  const publicRoutes = ['/login', '/register', '/forgot-password'];
-  const isPublicRoute = publicRoutes.includes(pathname);
+  const isPublicRoute = PUBLIC_ROUTES.includes(pathname);
 
   useEffect(() => {
-    console.log('🔐 AuthGuard useEffect triggered');
-    
-
-    // Don't do anything while still loading
-    if (!isAuthenticated) {
-      console.log('🔐 Still loading auth state...');
-      router.push("/");
+    // Wait until AuthInitializer finished its first pass
+    if (!initialized || isLoading) {
+      setReady(false);
       return;
     }
 
-    setIsChecking(false);
-    
-    const checkAuth = () => {
-      console.log('🔐 Checking auth with:', { isAuthenticated, isPublicRoute });
-      
-      // If not authenticated AND not on a public route, redirect to login
-      if (!isAuthenticated && !isPublicRoute) {
-        console.log('🔐 Not authenticated and not on public route, redirecting to login');
-        router.push("/login");
-        return;
-      }
+    if (!isAuthenticated && !isPublicRoute) {
+      router.replace("/login");
+      setReady(false);
+      return;
+    }
 
-      // If authenticated AND on a public route (like login/register), redirect to dashboard
-      if (isAuthenticated && isPublicRoute) {
-        console.log('🔐 Already authenticated on public route, redirecting to dashboard');
-        router.push("/");
-        return;
-      }
+    if (isAuthenticated && isPublicRoute) {
+      router.replace("/");
+      setReady(false);
+      return;
+    }
 
-      console.log('🔐 Auth check passed');
-    };
+    setReady(true);
+  }, [
+    initialized,
+    isLoading,
+    isAuthenticated,
+    isPublicRoute,
+    pathname,
+    router,
+  ]);
 
-    // Small delay to ensure state is settled
-    const timer = setTimeout(checkAuth, 100);
-    return () => clearTimeout(timer);
-  }, [isAuthenticated, isLoading, isPublicRoute, pathname, router]);
-
-  // Show loading state while checking
-  if (isChecking) {
-    console.log('🔐 AuthGuard showing loading state');
+  if (!initialized || isLoading || !ready) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center bg-[var(--bg)]">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Checking authentication...</p>
+          <div className="mx-auto h-12 w-12 animate-spin rounded-full border-2 border-[var(--border-strong)] border-t-[var(--accent)]" />
+          <p className="mt-4 text-[var(--text-muted)]">
+            Checking authentication...
+          </p>
         </div>
       </div>
     );
   }
 
-  // If not authenticated and not on public route, show nothing (redirect will happen)
   if (!isAuthenticated && !isPublicRoute) {
-    console.log('🔐 Not authenticated and not on public route, showing nothing');
     return null;
   }
 
-  console.log('🔐 AuthGuard rendering children');
   return <>{children}</>;
 };
 

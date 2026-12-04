@@ -1,49 +1,39 @@
 "use client";
+
 import React, { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   Sun,
-  Search,
-  User,
-  Bell,
   Menu,
   Moon,
-  ArrowLeft,
-  ArrowRight,
   Settings,
   LogOut,
-  User as UserIcon,
-  CreditCard,
   HelpCircle,
+  Store,
 } from "lucide-react";
-import Image from "next/image";
-import logo from "../../../../public/floppy.jpg";
 import { useAppDispatch, useAppSelector } from "@/app/redux";
-import {
-  setIsDarkMode,
-  setIsSidebarCollapsed,
-  setIsPOSPanelOpen,
-} from "@/state";
+import { setIsDarkMode } from "@/state";
 import { logout } from "@/state/authSlice";
+import { useLogoutMutation } from "@/state/api";
+import { cn } from "@/components/ui";
+import { BrandMark } from "@/components/brand/BrandMark";
 
-const Navbar = () => {
+type NavbarProps = {
+  onMenuClick?: () => void;
+};
+
+const Navbar = ({ onMenuClick }: NavbarProps) => {
   const dispatch = useAppDispatch();
   const router = useRouter();
+  const [logoutApi] = useLogoutMutation();
 
-  const isSidebarCollapsed = useAppSelector(
-    (state) => state.global.isSidebarCollapsed
-  );
   const isDarkMode = useAppSelector((state) => state.global.isDarkMode);
-  const isPOSPanelOpen = useAppSelector((state) => state.global.isPOSPanelOpen);
+  const { user, isLoading } = useAppSelector((state) => state.auth);
 
-  // Get auth state from Redux
-  const { user, isAuthenticated, isLoading } = useAppSelector((state) => state.auth);
-
-  // Profile modal state
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
 
-  // Close modal when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (
@@ -53,342 +43,149 @@ const Navbar = () => {
         setIsProfileModalOpen(false);
       }
     };
-
     document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
-
-  const toggleSidebar = () => {
-    dispatch(setIsSidebarCollapsed(!isSidebarCollapsed));
-  };
-  const toggleDarkMode = () => {
-    dispatch(setIsDarkMode(!isDarkMode));
-  };
-  const togglePOSPanel = () => {
-    dispatch(setIsPOSPanelOpen(!isPOSPanelOpen));
-  };
-
-  const handleProfileClick = () => {
-    setIsProfileModalOpen(!isProfileModalOpen);
-  };
 
   const handleLogout = async () => {
     try {
-      // Call logout API endpoint
-      const token = localStorage.getItem('token');
-      if (token) {
-        await fetch('/api/auth/logout', { 
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          }
-        });
-      }
-    } catch (error) {
-      console.error('Logout API error:', error);
+      await logoutApi().unwrap();
+    } catch {
+      /* clear local session anyway */
     } finally {
-      // Dispatch logout action to clear Redux state
       dispatch(logout());
-      
-      // Clear all storage
-      if (typeof window !== 'undefined') {
+      if (typeof window !== "undefined") {
         localStorage.clear();
         sessionStorage.clear();
-        
-        // Clear cookies
-        document.cookie.split(";").forEach((c) => {
-          document.cookie = c
-            .replace(/^ +/, "")
-            .replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/");
-        });
       }
-      
-      // Redirect to login page
-      router.push('/login');
+      router.push("/login");
       router.refresh();
-      
       setIsProfileModalOpen(false);
     }
   };
 
-  const handleProfileOption = (option: string) => {
-    switch (option) {
-      case "Settings":
-        router.push("/settings");
-        break;
-      case "Help":
-        router.push("/help");
-        break;
-      default:
-        break;
-    }
-    setIsProfileModalOpen(false);
-  };
-
-  // Get user initials for avatar
   const getUserInitials = () => {
     if (user?.name) {
-      const nameParts = user.name.split(' ');
-      const firstName = nameParts[0].toUpperCase();
-      return firstName[0];
+      return user.name.split(" ")[0].toUpperCase()[0];
     }
     return "U";
   };
 
-  // Get user role - role is a string from backend
-  const getUserRole = () => {
-    return user?.Roles?.name;
-  };
-
-  // Show loading skeleton only when loading and no user
   if (isLoading && !user) {
     return (
-      <nav className={`fixed top-0 left-0 right-0 flex items-center backdrop-blur-3xl justify-between w-full h-12 px-2 shadow-sm z-51 border-b ${isDarkMode ? "bg-gray-800/50 border-gray-700" : "bg-white/50 border-gray-200"}`}>
-        <div className="flex items-center gap-4">
-          <div className="animate-pulse bg-gray-300 dark:bg-gray-700 h-8 w-32 rounded"></div>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="animate-pulse bg-gray-300 dark:bg-gray-700 h-8 w-24 rounded"></div>
-        </div>
-      </nav>
+      <header className="sticky top-0 z-30 flex h-12 items-center border-b border-[var(--border)] bg-[var(--surface)]/90 px-3 backdrop-blur print:hidden">
+        <div className="h-6 w-40 animate-pulse rounded bg-[var(--bg-muted)]" />
+      </header>
     );
   }
 
   return (
-    <nav
-      className={`fixed top-0 left-0 right-0 flex items-center backdrop-blur-3xl justify-between w-full h-12 px-2 shadow-sm z-51 border-b ${
-        isDarkMode ? "bg-gray-800/50 border-gray-700" : "bg-white/50 border-gray-200"
-      }`}
-    >
-      {/* LEFT SECTION - Logo & Navigation */}
-      <div className="flex items-center gap-4">
-        {/* Sidebar Toggle */}
+    <header className="sticky top-0 z-30 flex h-12 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)]/95 px-3 backdrop-blur print:hidden">
+      <div className="flex min-w-0 items-center gap-2">
         <button
-          onClick={toggleSidebar}
-          className={`p-2 rounded-lg transition-colors ${
-            isDarkMode
-              ? "hover:bg-gray-700 text-gray-300"
-              : "hover:bg-gray-100 text-gray-600"
-          } ${isPOSPanelOpen ? "hidden" : ""}`}
+          type="button"
+          onClick={onMenuClick}
+          className="rounded p-2 text-[var(--text-muted)] hover:bg-[var(--bg-muted)] md:hidden cursor-pointer"
+          aria-label="Open menu"
         >
-          <Menu className="w-5 h-5" />
+          <Menu className="h-5 w-5" />
         </button>
-        {/* Logo & Brand */}
-        <div className="flex items-center gap-3">
-          <Image
-            src={logo}
-            alt="logo"
-            className="rounded w-8 h-8 flex-shrink-0"
-          />
-          <h1
-            className={`font-bold text-lg whitespace-nowrap transition-all duration-300 ${
-              isDarkMode ? "text-white" : "text-gray-900"
-            }`}
-          >
-            FLOPPY IT
-          </h1>
-        </div>
+        {/* Brand only on mobile; desktop sidebar owns the mark */}
+        <Link href="/" className="min-w-0 md:hidden">
+          <BrandMark size="sm" showWordmark />
+        </Link>
       </div>
 
-      {/* RIGHT SECTION - Actions & User */}
-      <div className="flex items-center gap-3">
-        {/* Desktop Actions */}
-        <div className="hidden md:flex items-center gap-3">
-          {/* Theme Toggle */}
-          <button
-            onClick={toggleDarkMode}
-            className={`p-2 rounded-lg transition-colors ${
-              isDarkMode
-                ? "hover:bg-gray-700 text-yellow-400"
-                : "hover:bg-gray-100 text-gray-600"
-            }`}
-            aria-label="Toggle theme"
-          >
-            {isDarkMode ? (
-              <Sun className="w-5 h-5" />
-            ) : (
-              <Moon className="w-5 h-5" />
-            )}
-          </button>
-
-          {/* Notifications */}
-          {/* <div className={`relative ${isPOSPanelOpen ? "hidden" : ""}`}>
-            <button
-              className={`p-2 rounded-lg transition-colors ${
-                isDarkMode
-                  ? "hover:bg-gray-700 text-gray-300"
-                  : "hover:bg-gray-100 text-gray-600"
-              }`}
-              aria-label="Notifications"
-            >
-              <Bell className="w-5 h-5" />
-            </button>
-            <span className="absolute -top-1 -right-1 inline-flex items-center justify-center w-5 h-5 text-xs font-semibold text-white bg-red-500 rounded-full border-2 border-white dark:border-gray-900">
-              3
-            </span>
-          </div> */}
-
-          {/* User Profile with Modal - Only show if user exists */}
-          {user && (
-            <div className="relative" ref={profileRef}>
-              <button
-                onClick={handleProfileClick}
-                className={`flex items-center gap-2 pl-2 rounded-lg transition-colors ${
-                  isDarkMode ? "hover:bg-gray-700" : "hover:bg-gray-100"
-                } ${
-                  isProfileModalOpen
-                    ? isDarkMode
-                      ? "bg-gray-700"
-                      : "bg-gray-100"
-                    : ""
-                }`}
-              >
-                <div
-                  className={`w-8 h-8 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-white text-sm font-bold border-2 ${
-                    isDarkMode ? "border-gray-700" : "border-white"
-                  }`}
-                >
-                  {getUserInitials()}
-                </div>
-                <span
-                  className={`font-medium text-sm ${
-                    isDarkMode ? "text-white" : "text-gray-900"
-                  }`}
-                >
-                  {user?.name || "User"}
-                </span>
-              </button>
-
-              {/* Profile Modal */}
-              {isProfileModalOpen && (
-                <div
-                  className={`absolute top-full right-0 mt-2 w-64 rounded-lg shadow-lg z-100 border ${
-                    isDarkMode
-                      ? "bg-gray-950/90 border-gray-700"
-                      : "bg-white/90 border-gray-200"
-                  }`}
-                >
-                  <div className="rounded-lg p-2 space-y-1">
-                    {/* User Info */}
-                    <div className="px-3 py-2 border-b border-gray-700 dark:border-gray-700">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-white font-bold">
-                          {getUserInitials()}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-semibold text-sm truncate">
-                            {user?.name || "User"}
-                          </p>
-                          <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                            {user?.email || "user@example.com"}
-                          </p>
-                          <p className="text-xs text-blue-500 dark:text-blue-400 capitalize">
-                            {getUserRole()}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Profile Options */}
-                    <button
-                      onClick={() => handleProfileOption("Settings")}
-                      className={`w-full flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors ${
-                        isDarkMode
-                          ? "hover:bg-gray-700 text-gray-200"
-                          : "hover:bg-gray-100 text-gray-700"
-                      }`}
-                    >
-                      <Settings className="w-4 h-4" />
-                      <span>Settings</span>
-                    </button>
-
-                    <button
-                      onClick={() => handleProfileOption("Help")}
-                      className={`w-full flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors ${
-                        isDarkMode
-                          ? "hover:bg-gray-700 text-gray-200"
-                          : "hover:bg-gray-100 text-gray-700"
-                      }`}
-                    >
-                      <HelpCircle className="w-4 h-4" />
-                      <span>Help & Support</span>
-                    </button>
-
-                    {/* Divider */}
-                    <div className="border-t border-gray-200 dark:border-gray-700 my-1"></div>
-
-                    {/* Logout */}
-                    <button
-                      onClick={handleLogout}
-                      className={`w-full flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors ${
-                        isDarkMode
-                          ? "hover:bg-red-600 text-red-200"
-                          : "hover:bg-red-50 text-red-600"
-                      }`}
-                    >
-                      <LogOut className="w-4 h-4" />
-                      <span>Logout</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Mobile Actions */}
-        <div className="flex md:hidden items-center gap-1">
-          <button
-            onClick={toggleDarkMode}
-            className={`p-2 rounded-lg ${
-              isDarkMode
-                ? "hover:bg-gray-700 text-yellow-400"
-                : "hover:bg-gray-100 text-gray-600"
-            }`}
-            aria-label="Toggle theme"
-          >
-            {isDarkMode ? (
-              <Sun className="w-5 h-5" />
-            ) : (
-              <Moon className="w-5 h-5" />
-            )}
-          </button>
-          <button
-            className={`p-2 rounded-lg relative ${
-              isDarkMode
-                ? "hover:bg-gray-700 text-gray-300"
-                : "hover:bg-gray-100 text-gray-600"
-            }`}
-            aria-label="Notifications"
-          >
-            <Bell className="w-5 h-5" />
-            <span className="absolute -top-1 -right-1 inline-flex items-center justify-center w-4 h-4 text-xs font-semibold text-white bg-red-500 rounded-full border border-white dark:border-gray-900">
-              3
-            </span>
-          </button>
-        </div>
-
-        {/* POS Button */}
+      <div className="flex items-center gap-1.5 sm:gap-2">
         <button
-          onClick={togglePOSPanel}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm min-w-[80px] justify-center cursor-pointer ${
-            isPOSPanelOpen
-              ? "bg-blue-700 text-white hover:bg-blue-600 shadow-md"
-              : "bg-blue-600 text-white hover:bg-blue-500"
-          }`}
+          type="button"
+          onClick={() => dispatch(setIsDarkMode(!isDarkMode))}
+          className="rounded p-2 text-[var(--text-muted)] hover:bg-[var(--bg-muted)] cursor-pointer"
+          aria-label="Toggle theme"
         >
-          <span>POS</span>
-          {isPOSPanelOpen ? (
-            <ArrowRight className="w-4 h-4" />
+          {isDarkMode ? (
+            <Sun className="h-4 w-4 text-amber-400" />
           ) : (
-            <ArrowLeft className="w-4 h-4" />
+            <Moon className="h-4 w-4" />
           )}
         </button>
+
+        <Link
+          href="/pos"
+          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[var(--radius)] border border-[var(--accent)] bg-[var(--accent-muted)] px-2.5 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--accent-fg)]"
+          title="Open POS"
+        >
+          <Store className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">POS</span>
+        </Link>
+
+        {user && (
+          <div className="relative" ref={profileRef}>
+            <button
+              type="button"
+              onClick={() => setIsProfileModalOpen((v) => !v)}
+              className={cn(
+                "flex items-center gap-2 rounded-[var(--radius)] py-1 pl-1 pr-2 transition-colors cursor-pointer",
+                "hover:bg-[var(--bg-muted)]",
+                isProfileModalOpen && "bg-[var(--bg-muted)]",
+              )}
+            >
+              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--accent)] text-xs font-bold text-[var(--accent-fg)]">
+                {getUserInitials()}
+              </div>
+              <span className="hidden max-w-[8rem] truncate text-sm font-medium text-[var(--text)] md:inline">
+                {user.name || "User"}
+              </span>
+            </button>
+
+            {isProfileModalOpen && (
+              <div className="absolute right-0 top-full z-50 mt-1 w-64 animate-fade rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-elevated)] p-2 shadow-[var(--shadow)]">
+                <div className="border-b border-[var(--border)] px-3 py-2 mb-1">
+                  <p className="truncate text-sm font-semibold">{user.name}</p>
+                  <p className="truncate text-xs text-[var(--text-muted)]">
+                    {user.email}
+                  </p>
+                  <p className="text-xs text-[var(--accent)] capitalize">
+                    {user.Roles?.name}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    router.push("/settings");
+                    setIsProfileModalOpen(false);
+                  }}
+                  className="flex w-full items-center gap-2 rounded px-3 py-2 text-sm text-[var(--text)] hover:bg-[var(--bg-muted)] cursor-pointer"
+                >
+                  <Settings className="h-4 w-4" />
+                  Settings
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    router.push("/help");
+                    setIsProfileModalOpen(false);
+                  }}
+                  className="flex w-full items-center gap-2 rounded px-3 py-2 text-sm text-[var(--text)] hover:bg-[var(--bg-muted)] cursor-pointer"
+                >
+                  <HelpCircle className="h-4 w-4" />
+                  Help
+                </button>
+                <div className="my-1 border-t border-[var(--border)]" />
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="flex w-full items-center gap-2 rounded px-3 py-2 text-sm text-[var(--danger)] hover:bg-[var(--danger-muted)] cursor-pointer"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Logout
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
-    </nav>
+    </header>
   );
 };
 

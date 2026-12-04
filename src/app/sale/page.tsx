@@ -43,13 +43,27 @@ import {
 } from "@/state/api";
 import type { Sale, SaleItem, Product, Customer } from "@/state/api";
 import ProviderWrapper from "../(components)/ProviderWrapper";
+import {
+  ModulePage,
+  PageHeader,
+  StatTile,
+  DataToolbar,
+  AppTable,
+  EmptyState,
+  LoadingBlock,
+  ErrorBlock,
+  PaginationBar,
+  Badge,
+  Select,
+  Button,
+} from "@/components/ui";
+import { statusTone, formatStatusLabel } from "@/lib/statusTone";
 
 const SalesPage = () => {
   const router = useRouter();
   const isSidebarCollapsed = useAppSelector(
     (state) => state.global.isSidebarCollapsed
   );
-  const isDarkMode = useAppSelector((state) => state.global.isDarkMode);
 
   // API calls
   const { data: sales = [], isLoading, error, refetch } = useGetSalesQuery();
@@ -80,6 +94,7 @@ const SalesPage = () => {
     discount: 0,
     tax: 0,
     shipping: 0,
+    totalPaid: 0,
     dueDate: new Date().toISOString().split("T")[0] || "",
     items: [] as Array<{
       productId: number;
@@ -213,6 +228,7 @@ const SalesPage = () => {
       discount: sale.totaldiscount || 0,
       tax: 0, // You might want to add tax to your Sale model
       shipping: 0, // You might want to add shipping to your Sale model
+      totalPaid,
       dueDate: sale.dueDate ? sale.dueDate.split("T")[0] : new Date().toISOString().split("T")[0],
       items: (sale.SalesItems || []).map((item) => ({
         productId: item.product_id,
@@ -236,12 +252,21 @@ const SalesPage = () => {
       const shippingAmount = saleForm.shipping;
       const totalAmount = subtotal - discountAmount + taxAmount + shippingAmount;
       
-      let totalPaid = 0;
+      let totalPaid = Math.max(0, Number(saleForm.totalPaid) || 0);
       if (saleForm.status === "completed") totalPaid = totalAmount;
-      else if (saleForm.status === "partially_paid") {
-        // For partially paid, you might want to add a field for amount paid
-        totalPaid = Math.min(totalAmount * 0.5, totalAmount); // Example: 50% paid
+      else if (saleForm.status === "cancelled") {
+        // Keep recorded payments unless explicitly cleared
+        totalPaid = Math.min(totalPaid, totalAmount);
+      } else {
+        totalPaid = Math.min(totalPaid, totalAmount);
       }
+
+      const statusMap: Record<typeof saleForm.status, string> = {
+        pending: "Pending",
+        completed: "Completed",
+        cancelled: "Cancelled",
+        partially_paid: "Pending",
+      };
 
       const saleData = {
         customer_id: saleForm.customer_id,
@@ -249,7 +274,7 @@ const SalesPage = () => {
         totalAmount,
         totaldiscount: discountAmount,
         dueDate: saleForm.dueDate,
-        status: saleForm.status.charAt(0).toUpperCase() + saleForm.status.slice(1), // Capitalize first letter
+        status: statusMap[saleForm.status],
       };
 
       if (editingSale) {
@@ -291,21 +316,6 @@ const SalesPage = () => {
         return "Partially Paid";
       default:
         return "Select Status";
-    }
-  };
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "completed":
-        return "bg-green-100 text-green-800";
-      case "pending":
-        return "bg-yellow-100 text-yellow-800";
-      case "cancelled":
-        return "bg-red-100 text-red-800";
-      case "partially_paid":
-        return "bg-blue-100 text-blue-800";
-      default:
-        return "bg-gray-100 text-gray-800";
     }
   };
 
@@ -381,8 +391,8 @@ const SalesPage = () => {
         productId: product.id,
         productCode: product.productCode,
         productName: product.name,
-        price: product.retailPrice,
-        total: updatedItems[itemIndex].quantity * product.retailPrice,
+        price: product.retailPrice ?? 0,
+        total: updatedItems[itemIndex].quantity * (product.retailPrice ?? 0),
       };
       setSaleForm({ ...saleForm, items: updatedItems });
     }
@@ -399,506 +409,212 @@ const SalesPage = () => {
   const shippingAmount = saleForm.shipping;
   const totalAmount = subtotal - discountAmount + taxAmount + shippingAmount;
 
+  const saleStatus = (sale: Sale) => {
+    const totalPaid = Number(sale.totalPaid);
+    const totalAmount = Number(sale.totalAmount);
+    if (totalPaid >= totalAmount) return "completed";
+    if (totalPaid > 0) return "partially_paid";
+    if (sale.status === "Cancelled") return "cancelled";
+    return "pending";
+  };
+
   if (isLoading) {
     return (
-      <div
-        className={`${getContentMargin()} p-6 min-h-screen bg-gray-50 flex items-center justify-center`}
-      >
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading sales...</p>
-        </div>
-      </div>
+      <ProviderWrapper>
+        <LoadingBlock label="Loading sales…" />
+      </ProviderWrapper>
     );
   }
 
   if (error) {
     return (
-      <div
-        className={`${getContentMargin()} p-6 min-h-screen bg-gray-50 flex items-center justify-center`}
-      >
-        <div className="text-center">
-          <TrendingUp className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-red-800 mb-2">
-            Error Loading Sales
-          </h3>
-          <p className="text-red-600 mb-4">Failed to load sales data</p>
-          <div className="flex gap-3 justify-center">
-            <button
-              onClick={() => refetch()}
-              className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2"
-            >
-              <RefreshCw className="w-4 h-4" />
-              Retry
-            </button>
-          </div>
-        </div>
-      </div>
+      <ProviderWrapper>
+        <ErrorBlock
+          title="Error loading sales"
+          description="Failed to load sales data"
+          onRetry={() => refetch()}
+        />
+      </ProviderWrapper>
     );
   }
 
   return (
     <ProviderWrapper>
-    <div
-      className={`${getContentMargin()} p-6 min-h-full border rounded-xl shadow-2xl transition-all duration-300 mt-12 ${
-        isDarkMode
-          ? "bg-gray-800/50 border-gray-700"
-          : "bg-white/50 border-gray-200"
-      }`}
-    >
-      {/* Header */}
-      <div className="mb-6">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold flex items-center gap-2">
-              <TrendingUp className="w-6 h-6" />
-              Sales
-            </h1>
-            <p className="mt-1">Manage your sales transactions</p>
-          </div>
-        </div>
+    <ModulePage>
+      <PageHeader
+        title="Sales"
+        description="Completed and open transactions"
+        actions={
+          <Button size="sm" onClick={() => router.push("/pos")}>
+            <ShoppingCart className="h-4 w-4" />
+            New sale (POS)
+          </Button>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <StatTile
+          label="Sales"
+          value={sales.length}
+          icon={<TrendingUp className="h-5 w-5" />}
+        />
+        <StatTile
+          label="Unpaid / partial"
+          value={
+            sales.filter((s) => Number(s.totalPaid) < Number(s.totalAmount))
+              .length
+          }
+          icon={<Clock className="h-5 w-5" />}
+        />
+        <StatTile
+          label="Revenue"
+          value={`৳ ${sales.reduce((sum, sale) => sum + Number(sale.totalAmount), 0).toFixed(2)}`}
+          icon={<DollarSign className="h-5 w-5" />}
+        />
       </div>
 
-      {/* Stats Cards */}
-{/* Stats Cards - Updated with dark mode support */}
-<div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-  {/* Total Sales Card - Blue */}
-  <div className={`rounded-lg p-4 shadow-sm border transition-all duration-300 hover:shadow-md ${
-    isDarkMode
-      ? "bg-blue-900/30 border-blue-800 text-white"
-      : "bg-blue-50 border-blue-200 text-blue-900"
-  }`}>
-    <div className="flex items-center justify-between">
-      <div>
-        <p className="text-sm font-medium">Total Sales</p>
-        <p className="text-2xl font-bold mt-2">{sales.length}</p>
-      </div>
-      <div className={`p-3 rounded-lg ${
-        isDarkMode ? "bg-blue-800/50" : "bg-blue-100"
-      }`}>
-        <TrendingUp className={`w-6 h-6 ${
-          isDarkMode ? "text-blue-300" : "text-blue-600"
-        }`} />
-      </div>
-    </div>
-  </div>
+      <DataToolbar
+        search={searchTerm}
+        onSearchChange={(v) => {
+          setSearchTerm(v);
+          setCurrentPage(1);
+        }}
+        searchPlaceholder="Search customer, phone, or sale ID…"
+        filters={
+          <Select
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="w-40"
+          >
+            <option value="all">All status</option>
+            <option value="completed">Completed</option>
+            <option value="pending">Pending</option>
+            <option value="partially_paid">Partially paid</option>
+            <option value="cancelled">Cancelled</option>
+          </Select>
+        }
+      />
 
-  {/* Completed Card - Green */}
-  <div className={`rounded-lg p-4 shadow-sm border transition-all duration-300 hover:shadow-md ${
-    isDarkMode
-      ? "bg-green-900/30 border-green-800 text-white"
-      : "bg-green-50 border-green-200 text-green-900"
-  }`}>
-    <div className="flex items-center justify-between">
-      <div>
-        <p className="text-sm font-medium">Completed</p>
-        <p className="text-2xl font-bold mt-2">
-          {sales.filter((s) => Number(s.totalPaid) >= Number(s.totalAmount)).length}
-        </p>
-      </div>
-      <div className={`p-3 rounded-lg ${
-        isDarkMode ? "bg-green-800/50" : "bg-green-100"
-      }`}>
-        <CheckCircle className={`w-6 h-6 ${
-          isDarkMode ? "text-green-300" : "text-green-600"
-        }`} />
-      </div>
-    </div>
-  </div>
-
-  {/* Pending Card - Orange */}
-  <div className={`rounded-lg p-4 shadow-sm border transition-all duration-300 hover:shadow-md ${
-    isDarkMode
-      ? "bg-orange-900/30 border-orange-800 text-white"
-      : "bg-orange-50 border-orange-200 text-orange-900"
-  }`}>
-    <div className="flex items-center justify-between">
-      <div>
-        <p className="text-sm font-medium">Pending</p>
-        <p className="text-2xl font-bold mt-2">
-          {sales.filter((s) => Number(s.totalPaid) === 0).length}
-        </p>
-      </div>
-      <div className={`p-3 rounded-lg ${
-        isDarkMode ? "bg-orange-800/50" : "bg-orange-100"
-      }`}>
-        <Clock className={`w-6 h-6 ${
-          isDarkMode ? "text-orange-300" : "text-orange-600"
-        }`} />
-      </div>
-    </div>
-  </div>
-
-  {/* Total Revenue Card - Purple */}
-  <div className={`rounded-lg p-4 shadow-sm border transition-all duration-300 hover:shadow-md ${
-    isDarkMode
-      ? "bg-purple-900/30 border-purple-800 text-white"
-      : "bg-purple-50 border-purple-200 text-purple-900"
-  }`}>
-    <div className="flex items-center justify-between">
-      <div>
-        <p className="text-sm font-medium">Total Revenue</p>
-        <p className="text-2xl font-bold mt-2">
-          ৳ {sales.reduce((sum, sale) => sum + Number(sale.totalAmount), 0).toFixed(2)}
-        </p>
-      </div>
-      <div className={`p-3 rounded-lg ${
-        isDarkMode ? "bg-purple-800/50" : "bg-purple-100"
-      }`}>
-        <DollarSign className={`w-6 h-6 ${
-          isDarkMode ? "text-purple-300" : "text-purple-600"
-        }`} />
-      </div>
-    </div>
-  </div>
-</div>
-
-      {/* Filters and Search */}
-      <div
-        className={`rounded-lg shadow-sm border mb-6 ${
-          isDarkMode
-            ? "bg-gray-800/50 border-gray-700"
-            : "bg-white/50 border-gray-200"
-        }`}
-      >
-        <div className="p-4">
-          <div className="flex flex-col md:flex-row gap-4">
-            <div className="flex-1">
-              <div className="relative ">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" />
-                <input
-                  type="text"
-                  placeholder="Search by customer name, phone, or sale ID..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className={`w-full pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                    isDarkMode
-                      ? "bg-gray-800/50 border-gray-700"
-                      : "bg-white/50 border-gray-200"
-                  }`}
-                />
-              </div>
-            </div>
-
-            <div className="relative" ref={filterStatusDropdownRef}>
-              <button
-                onClick={() =>
-                  setShowFilterStatusDropdown(!showFilterStatusDropdown)
-                }
-                className={`flex items-center justify-between px-4 py-2 border rounded-lg focus:outline-none focus:border-blue-500 cursor-pointer ${
-                  isDarkMode
-                    ? "bg-gray-800/50 border-gray-700"
-                    : "bg-white/50 border-gray-200"
-                }`}
-              >
-                <span>{getFilterStatusDisplayText()}</span>
-                <ChevronDown className="w-4 h-4" />
-              </button>
-              {showFilterStatusDropdown && (
-                <ul
-                  className={`absolute z-10 w-full mt-1 border rounded-lg shadow-lg ${
-                    isDarkMode
-                      ? "bg-gray-800/90 border-gray-700"
-                      : "bg-white/50 border-gray-200"
-                  }`}
-                >
-                  <li>
-                    <button
-                      onClick={() => {
-                        setStatusFilter("all");
-                        setShowFilterStatusDropdown(false);
-                      }}
-                      className="w-full text-left px-4 py-2 hover:bg-gray-100 hover:text-black cursor-pointer"
-                    >
-                      All Status
-                    </button>
-                  </li>
-                  <li>
-                    <button
-                      onClick={() => {
-                        setStatusFilter("completed");
-                        setShowFilterStatusDropdown(false);
-                      }}
-                      className="w-full text-left px-4 py-2 hover:bg-gray-100 hover:text-black cursor-pointer"
-                    >
-                      Completed
-                    </button>
-                  </li>
-                  <li>
-                    <button
-                      onClick={() => {
-                        setStatusFilter("pending");
-                        setShowFilterStatusDropdown(false);
-                      }}
-                      className="w-full text-left px-4 py-2 hover:bg-gray-100 hover:text-black cursor-pointer"
-                    >
-                      Pending
-                    </button>
-                  </li>
-                  <li>
-                    <button
-                      onClick={() => {
-                        setStatusFilter("partially_paid");
-                        setShowFilterStatusDropdown(false);
-                      }}
-                      className="w-full text-left px-4 py-2 hover:bg-gray-100 hover:text-black cursor-pointer"
-                    >
-                      Partially Paid
-                    </button>
-                  </li>
-                  <li>
-                    <button
-                      onClick={() => {
-                        setStatusFilter("cancelled");
-                        setShowFilterStatusDropdown(false);
-                      }}
-                      className="w-full text-left px-4 py-2 hover:bg-gray-100 hover:text-black cursor-pointer"
-                    >
-                      Cancelled
-                    </button>
-                  </li>
-                </ul>
-              )}
-            </div>
-
-            <div className="flex gap-2">
-              <button
-                className={`px-4 py-2 border rounded-lg cursor-not-allowed flex items-center gap-2 ${
-                  isDarkMode
-                    ? "bg-gray-800/50 border-gray-700"
-                    : "bg-white/50 border-gray-200"
-                }`}
-              >
-                <Filter className="w-4 h-4" />
-                Filter
-              </button>
-              <button
-                className={`px-4 py-2 border rounded-lg cursor-not-allowed flex items-center gap-2 ${
-                  isDarkMode
-                    ? "bg-gray-800/50 border-gray-700"
-                    : "bg-white/50 border-gray-200"
-                }`}
-              >
-                <Download className="w-4 h-4" />
-                Export
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Sales Table */}
-      <div
-        className={`rounded-lg shadow-sm border overflow-hidden ${
-          isDarkMode
-            ? "bg-gray-800/50 border-gray-700"
-            : "bg-white/50 border-gray-200"
-        }`}
-      >
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead
-              className={`border-b ${
-                isDarkMode ? "border-gray-700" : "border-gray-200"
-              }`}
-            >
-              <tr>
-                <th className="px-3 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                  Sale ID
-                </th>
-                <th className="px-6 py-3 text-center text-xs font-medium uppercase tracking-wider">
-                  Customer
-                </th>
-                <th className="px-6 py-3 text-center text-xs font-medium uppercase tracking-wider">
-                  Date
-                </th>
-                <th className="px-6 py-3 text-center text-xs font-medium uppercase tracking-wider">
-                  Amount
-                </th>
-                <th className="px-6 py-3 text-center text-xs font-medium uppercase tracking-wider">
-                  Status
-                </th>
-                <th className="px-6 py-3 text-center text-xs font-medium uppercase tracking-wider">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody
-              className={`divide-y ${
-                isDarkMode ? "divide-gray-700" : "divide-gray-200"
-              }`}
-            >
-              {currentSales.map((sale) => {
-                const totalPaid = Number(sale.totalPaid);
-                const totalAmount = Number(sale.totalAmount);
-                let status: string;
-                if (totalPaid >= totalAmount) status = "completed";
-                else if (totalPaid > 0) status = "partially_paid";
-                else if (sale.status === "Cancelled") status = "cancelled";
-                else status = "pending";
-
-                return (
-                  <tr
-                    key={sale.id}
-                    className="hover:bg-gray-300 hover:text-black"
-                  >
-                    <td className="px-3 py-3 whitespace-nowrap">
-                      <div
-                        className="text-sm font-medium text-blue-600 cursor-pointer hover:underline"
-                        onClick={() => router.push(`/sale/${sale.id}`)}
-                      >
-                        #{sale.saleNo || `SALE-${sale.id.toString().padStart(5, '0')}`}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <div
-                        className="text-sm font-medium text-blue-600 cursor-pointer hover:underline"
-                        onClick={() => router.push(`/sale/${sale.id}`)}
-                      >
-                        {sale.Customers?.name}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <div className="text-sm">
-                        {/* {new Date(sale.createdAt).toDateString()}, */}
-                        {/* {new Date(sale.createdAt).toTimeString()}, */}
-                        {new Date(sale.createdAt).toLocaleDateString("en-gb", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        })}
-                        {/* {new Date(sale.createdAt).toLocaleTimeString()}, */}
-                        {/* {new Date(sale.createdAt).toString()}, */}
-                        {/* {new Date(sale.createdAt).toTimeString()}, */}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <div className="text-sm font-medium">
-                        ৳{totalAmount.toFixed(2)}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <span
-                        className={`inline-flex items-center px-2.5 py-2 rounded-lg text-xs font-bold capitalize ${getStatusColor(status)}`}
-                      >
-                        {status.replace('_', ' ')}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-center">
-                      <div className="flex-1 items-center space-x-2">
-                        <button
-                          onClick={() => router.push(`/sale/${sale.id}`)}
-                          className="text-green-600 hover:text-green-900 p-1 rounded hover:bg-green-50"
-                          title="View Details"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleEditSale(sale)}
-                          className="text-blue-600 hover:text-blue-900 p-1 rounded hover:bg-blue-50"
-                          title="Edit Sale"
-                        >
-                          <Edit className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteSale(sale.id)}
-                          className="text-red-600 hover:text-red-900 p-1 rounded hover:bg-red-50"
-                          title="Delete Sale"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-
-          {currentSales.length === 0 && (
-            <div className="text-center py-12">
-              <TrendingUp className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-              <h3 className="text-lg font-medium text-gray-900 mb-2">
-                No sales found
-              </h3>
-              <p className="text-gray-500 mb-4">
-                {searchTerm || statusFilter !== "all"
-                  ? "Try adjusting your search or filters"
-                  : "No sales recorded yet"}
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="px-6 py-4 border-t bg-gray-50">
-            <div className="flex items-center justify-between">
-              <div className="text-sm text-gray-700">
-                Showing {indexOfFirstItem + 1} to{" "}
-                {Math.min(indexOfLastItem, filteredSales.length)} of{" "}
-                {filteredSales.length} results
-              </div>
-              <div className="flex gap-1">
+      <AppTable
+        rows={currentSales}
+        getKey={(sale) => sale.id}
+        onRowClick={(sale) => router.push(`/sale/${sale.id}`)}
+        empty={
+          <EmptyState
+            icon={<TrendingUp className="h-10 w-10" />}
+            title="No sales found"
+            description={
+              searchTerm || statusFilter !== "all"
+                ? "Try adjusting search or filters"
+                : "No sales recorded yet"
+            }
+          />
+        }
+        columns={[
+          {
+            key: "id",
+            header: "Sale",
+            render: (sale) => (
+              <span className="font-mono text-[var(--accent)]">
+                #{sale.saleNo || `SALE-${sale.id.toString().padStart(5, "0")}`}
+              </span>
+            ),
+          },
+          {
+            key: "customer",
+            header: "Customer",
+            render: (sale) => sale.Customers?.name || "—",
+          },
+          {
+            key: "date",
+            header: "Date",
+            render: (sale) =>
+              new Date(sale.createdAt).toLocaleDateString("en-GB", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              }),
+          },
+          {
+            key: "amount",
+            header: "Amount",
+            render: (sale) => `৳${Number(sale.totalAmount).toFixed(2)}`,
+          },
+          {
+            key: "status",
+            header: "Status",
+            render: (sale) => {
+              const status = saleStatus(sale);
+              return (
+                <Badge tone={statusTone(status)}>
+                  {formatStatusLabel(status)}
+                </Badge>
+              );
+            },
+          },
+          {
+            key: "actions",
+            header: "Actions",
+            hideOnMobile: true,
+            render: (sale) => (
+              <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                 <button
-                  onClick={() =>
-                    setCurrentPage((prev) => Math.max(prev - 1, 1))
-                  }
-                  disabled={currentPage === 1}
-                  className="px-3 py-1 border rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  type="button"
+                  onClick={() => router.push(`/sale/${sale.id}`)}
+                  className="rounded p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--accent)] cursor-pointer"
+                  title="View"
                 >
-                  Previous
+                  <Eye className="h-4 w-4" />
                 </button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map(
-                  (page) => (
-                    <button
-                      key={page}
-                      onClick={() => setCurrentPage(page)}
-                      className={`px-3 py-1 border rounded-lg ${
-                        currentPage === page
-                          ? "bg-blue-500 text-white border-blue-500"
-                          : "hover:bg-gray-100"
-                      }`}
-                    >
-                      {page}
-                    </button>
-                  )
-                )}
                 <button
-                  onClick={() =>
-                    setCurrentPage((prev) => Math.min(prev + 1, totalPages))
-                  }
-                  disabled={currentPage === totalPages}
-                  className="px-3 py-1 border rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  type="button"
+                  onClick={() => handleEditSale(sale)}
+                  className="rounded p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--accent)] cursor-pointer"
+                  title="Edit"
                 >
-                  Next
+                  <Edit className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteSale(sale.id)}
+                  className="rounded p-1.5 text-[var(--text-muted)] hover:bg-[var(--danger-muted)] hover:text-[var(--danger)] cursor-pointer"
+                  title="Delete"
+                >
+                  <Trash2 className="h-4 w-4" />
                 </button>
               </div>
-            </div>
-          </div>
-        )}
-      </div>
+            ),
+          },
+        ]}
+      />
+
+      <PaginationBar
+        page={currentPage}
+        totalPages={totalPages}
+        onPageChange={setCurrentPage}
+      />
 
       {/* Edit Sale Modal */}
       {showSaleModal && editingSale && (
         <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className={`rounded-lg border max-w-5xl w-full max-h-[90vh] overflow-y-auto ${
-            isDarkMode ? "bg-gray-900 border-gray-700" : "bg-white border-gray-200"
-          }`}>
+          <div className="rounded-lg border max-w-5xl w-full max-h-[90vh] overflow-y-auto bg-[var(--surface)] border-[var(--border)]">
             <div className="p-6">
               <div className="flex items-center justify-between mb-6">
                 <div>
-                  <h2 className="text-2xl font-bold flex items-center gap-2">
+                  <h2 className="text-xl font-semibold tracking-tight flex items-center gap-2 text-[var(--text)]">
                     <Edit className="w-6 h-6" />
                     Edit Sale #{editingSale.saleNo || `SALE-${editingSale.id.toString().padStart(5, '0')}`}
                   </h2>
-                  <p className="text-sm text-gray-500 mt-1">
+                  <p className="text-sm text-[var(--text-muted)] mt-1">
                     Created: {new Date(editingSale.createdAt).toLocaleString()}
                   </p>
                 </div>
                 <button
                   onClick={() => setShowSaleModal(false)}
-                  className="p-2 hover:bg-gray-100 rounded-lg"
+                  className="p-2 hover:bg-[var(--bg-muted)] rounded-lg"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -907,7 +623,7 @@ const SalesPage = () => {
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* Left Column - Customer & Payment Info */}
                 <div className="space-y-4">
-                  <div className="bg-gray-50 rounded-lg p-4">
+                  <div className="bg-[var(--bg-muted)] rounded-lg p-4">
                     <h3 className="font-bold mb-3 flex items-center gap-2">
                       <User className="w-4 h-4" />
                       Customer Information
@@ -921,28 +637,24 @@ const SalesPage = () => {
                         onClick={() =>
                           setShowCustomerDropdown(!showCustomerDropdown)
                         }
-                        className={`flex items-center justify-between w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                          isDarkMode ? "border-gray-700" : "border-gray-200"
-                        }`}
+                        className="flex items-center justify-between w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] border-[var(--border)]"
                       >
                         <span>{getCustomerDisplayText()}</span>
                         <ChevronDown className="w-4 h-4" />
                       </button>
                       {showCustomerDropdown && (
                         <ul
-                          className={`absolute z-10 w-full mt-1 border rounded-lg shadow-lg max-h-60 overflow-y-auto ${
-                            isDarkMode ? "bg-gray-900" : "bg-white"
-                          }`}
+                          className="absolute z-10 w-full mt-1 border rounded-lg shadow-lg max-h-60 overflow-y-auto bg-[var(--surface)]"
                         >
                           {customers.map((customer) => (
                             <li key={customer.id}>
                               <button
                                 type="button"
                                 onClick={() => selectCustomer(customer)}
-                                className="w-full text-left px-3 py-2 hover:bg-gray-100 hover:text-black flex justify-between items-center cursor-pointer"
+                                className="w-full text-left px-3 py-2 hover:bg-[var(--bg-muted)] hover:text-[var(--text)] flex justify-between items-center cursor-pointer"
                               >
                                 <span>{customer.name}</span>
-                                <span className="text-sm text-gray-500">
+                                <span className="text-sm text-[var(--text-muted)]">
                                   {customer.phone}
                                 </span>
                               </button>
@@ -962,9 +674,7 @@ const SalesPage = () => {
                           type="text"
                           value={saleForm.customerPhone}
                           disabled
-                          className={`w-full px-3 py-2 border rounded-lg bg-gray-50 ${
-                            isDarkMode ? "border-gray-700" : "border-gray-200"
-                          }`}
+                          className="w-full px-3 py-2 border rounded-lg bg-[var(--bg-muted)] border-[var(--border)]"
                         />
                       </div>
                       <div>
@@ -976,9 +686,7 @@ const SalesPage = () => {
                           type="email"
                           value={saleForm.customerEmail}
                           disabled
-                          className={`w-full px-3 py-2 border rounded-lg bg-gray-50 ${
-                            isDarkMode ? "border-gray-700" : "border-gray-200"
-                          }`}
+                          className="w-full px-3 py-2 border rounded-lg bg-[var(--bg-muted)] border-[var(--border)]"
                         />
                       </div>
                     </div>
@@ -992,14 +700,12 @@ const SalesPage = () => {
                         value={saleForm.customerAddress}
                         disabled
                         rows={2}
-                        className={`w-full px-3 py-2 border rounded-lg bg-gray-50 ${
-                          isDarkMode ? "border-gray-700" : "border-gray-200"
-                        }`}
+                        className="w-full px-3 py-2 border rounded-lg bg-[var(--bg-muted)] border-[var(--border)]"
                       />
                     </div>
                   </div>
 
-                  <div className="bg-gray-50 rounded-lg p-4">
+                  <div className="bg-[var(--bg-muted)] rounded-lg p-4">
                     <h3 className="font-bold mb-3 flex items-center gap-2">
                       <CreditCard className="w-4 h-4" />
                       Payment & Status
@@ -1015,15 +721,13 @@ const SalesPage = () => {
                           onClick={() =>
                             setShowPaymentDropdown(!showPaymentDropdown)
                           }
-                          className={`flex items-center justify-between w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                            isDarkMode ? "border-gray-700" : "border-gray-200"
-                          }`}
+                          className="flex items-center justify-between w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] border-[var(--border)]"
                         >
                           <span>{getPaymentDisplayText()}</span>
                           <ChevronDown className="w-4 h-4" />
                         </button>
                         {showPaymentDropdown && (
-                          <ul className="absolute z-10 w-full mt-1 border border-gray-300 rounded-lg shadow-lg">
+                          <ul className="absolute z-10 w-full mt-1 border border-[var(--border)] rounded-lg shadow-lg">
                             <li>
                               <button
                                 type="button"
@@ -1034,7 +738,7 @@ const SalesPage = () => {
                                   });
                                   setShowPaymentDropdown(false);
                                 }}
-                                className="w-full text-left px-3 py-2 hover:bg-gray-100 hover:text-black cursor-pointer"
+                                className="w-full text-left px-3 py-2 hover:bg-[var(--bg-muted)] hover:text-[var(--text)] cursor-pointer"
                               >
                                 Cash
                               </button>
@@ -1049,7 +753,7 @@ const SalesPage = () => {
                                   });
                                   setShowPaymentDropdown(false);
                                 }}
-                                className="w-full text-left px-3 py-2 hover:bg-gray-100 hover:text-black cursor-pointer"
+                                className="w-full text-left px-3 py-2 hover:bg-[var(--bg-muted)] hover:text-[var(--text)] cursor-pointer"
                               >
                                 Credit Card
                               </button>
@@ -1064,7 +768,7 @@ const SalesPage = () => {
                                   });
                                   setShowPaymentDropdown(false);
                                 }}
-                                className="w-full text-left px-3 py-2 hover:bg-gray-100 hover:text-black cursor-pointer"
+                                className="w-full text-left px-3 py-2 hover:bg-[var(--bg-muted)] hover:text-[var(--text)] cursor-pointer"
                               >
                                 Bank Transfer
                               </button>
@@ -1079,7 +783,7 @@ const SalesPage = () => {
                                   });
                                   setShowPaymentDropdown(false);
                                 }}
-                                className="w-full text-left px-3 py-2 hover:bg-gray-100 hover:text-black cursor-pointer"
+                                className="w-full text-left px-3 py-2 hover:bg-[var(--bg-muted)] hover:text-[var(--text)] cursor-pointer"
                               >
                                 Mobile Payment
                               </button>
@@ -1097,15 +801,13 @@ const SalesPage = () => {
                           onClick={() =>
                             setShowStatusDropdown(!showStatusDropdown)
                           }
-                          className={`flex items-center justify-between w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                            isDarkMode ? "border-gray-700" : "border-gray-200"
-                          }`}
+                          className="flex items-center justify-between w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] border-[var(--border)]"
                         >
                           <span>{getStatusDisplayText()}</span>
                           <ChevronDown className="w-4 h-4" />
                         </button>
                         {showStatusDropdown && (
-                          <ul className="absolute z-10 w-full mt-1 border border-gray-300 rounded-lg shadow-lg">
+                          <ul className="absolute z-10 w-full mt-1 border border-[var(--border)] rounded-lg shadow-lg">
                             <li>
                               <button
                                 type="button"
@@ -1113,7 +815,7 @@ const SalesPage = () => {
                                   setSaleForm({ ...saleForm, status: "pending" });
                                   setShowStatusDropdown(false);
                                 }}
-                                className="w-full text-left px-3 py-2 hover:bg-gray-100 hover:text-black cursor-pointer"
+                                className="w-full text-left px-3 py-2 hover:bg-[var(--bg-muted)] hover:text-[var(--text)] cursor-pointer"
                               >
                                 Pending
                               </button>
@@ -1128,7 +830,7 @@ const SalesPage = () => {
                                   });
                                   setShowStatusDropdown(false);
                                 }}
-                                className="w-full text-left px-3 py-2 hover:bg-gray-100 hover:text-black cursor-pointer"
+                                className="w-full text-left px-3 py-2 hover:bg-[var(--bg-muted)] hover:text-[var(--text)] cursor-pointer"
                               >
                                 Completed
                               </button>
@@ -1143,7 +845,7 @@ const SalesPage = () => {
                                   });
                                   setShowStatusDropdown(false);
                                 }}
-                                className="w-full text-left px-3 py-2 hover:bg-gray-100 hover:text-black cursor-pointer"
+                                className="w-full text-left px-3 py-2 hover:bg-[var(--bg-muted)] hover:text-[var(--text)] cursor-pointer"
                               >
                                 Partially Paid
                               </button>
@@ -1158,7 +860,7 @@ const SalesPage = () => {
                                   });
                                   setShowStatusDropdown(false);
                                 }}
-                                className="w-full text-left px-3 py-2 hover:bg-gray-100 hover:text-black cursor-pointer"
+                                className="w-full text-left px-3 py-2 hover:bg-[var(--bg-muted)] hover:text-[var(--text)] cursor-pointer"
                               >
                                 Cancelled
                               </button>
@@ -1168,7 +870,26 @@ const SalesPage = () => {
                       </div>
                     </div>
 
-                    <div className="mt-3">
+                    <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-sm font-medium mb-1">
+                          Amount Paid
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          value={saleForm.totalPaid}
+                          onChange={(e) =>
+                            setSaleForm({
+                              ...saleForm,
+                              totalPaid: parseFloat(e.target.value) || 0,
+                            })
+                          }
+                          className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] border-[var(--border)]"
+                        />
+                      </div>
+                      <div>
                       <label className="block text-sm font-medium mb-1">
                         Due Date
                       </label>
@@ -1178,10 +899,9 @@ const SalesPage = () => {
                         onChange={(e) =>
                           setSaleForm({ ...saleForm, dueDate: e.target.value })
                         }
-                        className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                          isDarkMode ? "border-gray-700" : "border-gray-200"
-                        }`}
+                        className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] border-[var(--border)]"
                       />
+                      </div>
                     </div>
 
                     <div className="mt-3">
@@ -1196,9 +916,7 @@ const SalesPage = () => {
                         }
                         rows={3}
                         placeholder="Add any notes about this sale..."
-                        className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                          isDarkMode ? "border-gray-700" : "border-gray-200"
-                        }`}
+                        className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] border-[var(--border)]"
                       />
                     </div>
                   </div>
@@ -1206,7 +924,7 @@ const SalesPage = () => {
 
                 {/* Middle Column - Products */}
                 <div className="lg:col-span-2 space-y-4">
-                  <div className="bg-gray-50 rounded-lg p-4">
+                  <div className="bg-[var(--bg-muted)] rounded-lg p-4">
                     <div className="flex justify-between items-center mb-3">
                       <h3 className="font-bold flex items-center gap-2">
                         <ShoppingCart className="w-4 h-4" />
@@ -1214,7 +932,7 @@ const SalesPage = () => {
                       </h3>
                       <button
                         onClick={addNewItem}
-                        className="text-sm bg-blue-500 text-white px-3 py-1 rounded-lg hover:bg-blue-600"
+                        className="text-sm bg-[var(--accent)] text-[var(--accent-fg)] px-3 py-1 rounded-lg hover:bg-[var(--accent)]"
                       >
                         Add Item
                       </button>
@@ -1238,7 +956,7 @@ const SalesPage = () => {
                               <td className="px-3 py-2">
                                 <div>
                                   <div className="font-medium">{item.productName || "Select Product"}</div>
-                                  <div className="text-xs text-gray-500">{item.productCode}</div>
+                                  <div className="text-xs text-[var(--text-muted)]">{item.productCode}</div>
                                 </div>
                               </td>
                               <td className="px-3 py-2">
@@ -1285,7 +1003,7 @@ const SalesPage = () => {
                           ))}
                           {saleForm.items.length === 0 && (
                             <tr>
-                              <td colSpan={6} className="px-3 py-4 text-center text-gray-500">
+                              <td colSpan={6} className="px-3 py-4 text-center text-[var(--text-muted)]">
                                 No products added
                               </td>
                             </tr>
@@ -1296,7 +1014,7 @@ const SalesPage = () => {
                   </div>
 
                   {/* Summary Section */}
-                  <div className="bg-gray-50 rounded-lg p-4">
+                  <div className="bg-[var(--bg-muted)] rounded-lg p-4">
                     <h3 className="font-bold mb-3 flex items-center gap-2">
                       <Receipt className="w-4 h-4" />
                       Summary
@@ -1368,21 +1086,21 @@ const SalesPage = () => {
               </div>
 
               <div className="flex justify-between items-center mt-6 pt-6 border-t">
-                <div className="text-sm text-gray-500">
+                <div className="text-sm text-[var(--text-muted)]">
                   Last updated: {editingSale.updatedAt ? new Date(editingSale.updatedAt).toLocaleString() : 'Never'}
                 </div>
                 <div className="flex gap-3">
                   <button
                     type="button"
                     onClick={() => setShowSaleModal(false)}
-                    className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
+                    className="px-4 py-2 border border-[var(--border)] rounded-lg hover:bg-[var(--bg-muted)]"
                   >
                     Cancel
                   </button>
                   <button
                     onClick={handleSaveSale}
                     disabled={!saleForm.customer_id || saleForm.items.length === 0}
-                    className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="px-4 py-2 bg-[var(--accent)] text-[var(--accent-fg)] rounded-lg hover:bg-[var(--accent)] disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Update Sale
                   </button>
@@ -1392,7 +1110,7 @@ const SalesPage = () => {
           </div>
         </div>
       )}
-    </div>
+    </ModulePage>
     </ProviderWrapper>
   );
 };

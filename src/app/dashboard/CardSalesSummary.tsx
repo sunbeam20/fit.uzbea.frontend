@@ -2,7 +2,7 @@
 
 import { useGetDashboardMetricsQuery } from "@/state/api";
 import { TrendingUp, TrendingDown } from "lucide-react";
-import React, { useState } from "react";
+import React from "react";
 import {
   LineChart,
   Line,
@@ -13,112 +13,103 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import numeral from "numeral";
-import { useAppDispatch, useAppSelector } from "@/app/redux";
+import { LoadingBlock } from "@/components/ui";
 
-// Format date helper function
+const CHART_ACCENT = "#0d9488";
+const CHART_GRID = "#e2e8f0";
+
 const formatDate = (dateString: string) => {
   try {
     const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  } catch (error) {
+    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  } catch {
     return dateString;
   }
 };
 
 const CardSalesSummary = () => {
   const { data, isLoading, isError } = useGetDashboardMetricsQuery();
-  const [timeframe, setTimeframe] = useState("weekly");
-  const isDarkMode = useAppSelector((state) => state.global.isDarkMode);
 
-  // Process sale data for chart
   const chartData = React.useMemo(() => {
     if (!data?.saleSummary) return [];
-    
+
     return data.saleSummary.map((item, index) => ({
       ...item,
-      formattedDate: formatDate(item.dueDate || item.created_at || new Date().toISOString()),
+      formattedDate: formatDate(
+        item.dueDate || item.created_at || new Date().toISOString(),
+      ),
       name: `Day ${index + 1}`,
     }));
   }, [data?.saleSummary]);
 
-  const totalValueSum = chartData.reduce((acc, curr) => acc + (curr.totalAmount || 0), 0);
-  const avgSale = chartData.length > 0 ? totalValueSum / chartData.length : 0;
+  const totalValueSum = chartData.reduce(
+    (acc, curr) => acc + (curr.totalAmount || 0),
+    0,
+  );
 
   if (isError) {
     return (
-      <div className="shadow-2xl rounded-2xl border p-6">
-        <div className="text-red-600 text-center">Failed to fetch sales data</div>
+      <div className="ui-surface p-4">
+        <div className="text-center text-sm text-[var(--danger)]">
+          Failed to fetch sales data
+        </div>
       </div>
     );
   }
 
   return (
-    <div className={`shadow-2xl rounded-2xl p-6 ${isDarkMode ? "border bg-gray-800/50 border-gray-700" : "border bg-white/50 border-gray-200"}`}>
+    <div className="ui-surface p-4">
       {isLoading ? (
-        <div className="text-center">Loading sales data...</div>
+        <LoadingBlock label="Loading sales…" className="min-h-[12rem]" />
       ) : (
         <>
-          <div className="flex justify-between items-center mb-6">
-            <div>
-              <h2 className="text-lg font-semibold">Sales Summary</h2>
-              <p className="text-sm text-gray-500">Revenue Overview</p>
-            </div>
-            {/* <div className="flex gap-2">
-              {['daily', 'weekly', 'monthly'].map((item) => (
-                <button
-                  key={item}
-                  className={`px-3 py-1 text-sm rounded-lg transition-colors ${
-                    timeframe === item
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                  }`}
-                  onClick={() => setTimeframe(item)}
-                >
-                  {item.charAt(0).toUpperCase() + item.slice(1)}
-                </button>
-              ))}
-            </div> */}
+          <div className="mb-4">
+            <h2 className="text-sm font-semibold text-[var(--text)]">
+              Sales Summary
+            </h2>
+            <p className="text-xs text-[var(--text-muted)]">Revenue overview</p>
           </div>
 
-          <div className="flex justify-between items-center mb-8">
-            <div>
-              <p className="text-xs text-gray-400">Total Revenue</p>
-              <span className="md:text-xl font-bold">
-                {numeral(totalValueSum).format("0,0.00")} ৳
-              </span>
-            </div>
-            {/* <div className="text-right">
-              <p className="text-xs text-gray-400">Avg. Sale</p>
-              <span className="md:text-xl font-semibold">
-                {numeral(avgSale).format("0,0.00")} ৳
-              </span>
-            </div> */}
-          </div>
-
-          <div className="flex items-center mb-6">
-            <span className={`inline-flex items-center ${totalValueSum > 0 ? 'text-green-500' : 'text-red-500'}`}>
-              {totalValueSum > 0 ? (
-                <TrendingUp className="w-5 h-5 mr-1" />
-              ) : (
-                <TrendingDown className="w-5 h-5 mr-1" />
-              )}
-              {totalValueSum > 0 ? '+' : ''}{Math.abs(totalValueSum / 1000).toFixed(1)}%
+          <div className="mb-4">
+            <p className="text-xs text-[var(--text-subtle)]">Total revenue</p>
+            <span className="text-xl font-bold tabular-nums text-[var(--text)]">
+              {numeral(totalValueSum).format("0,0.00")} ৳
             </span>
-            <span className="text-gray-500 ml-2">from last period</span>
           </div>
 
-          <div className="h-[250px]">
+          <div className="mb-4 flex items-center">
+            <span
+              className={`inline-flex items-center text-sm ${
+                totalValueSum > 0
+                  ? "text-[var(--success)]"
+                  : "text-[var(--danger)]"
+              }`}
+            >
+              {totalValueSum > 0 ? (
+                <TrendingUp className="mr-1 h-4 w-4" />
+              ) : (
+                <TrendingDown className="mr-1 h-4 w-4" />
+              )}
+              {totalValueSum > 0 ? "+" : ""}
+              {Math.abs(totalValueSum / 1000).toFixed(1)}%
+            </span>
+            <span className="ml-2 text-xs text-[var(--text-muted)]">
+              from last period
+            </span>
+          </div>
+
+          <div className="h-[220px]">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                <XAxis 
-                  dataKey="formattedDate" 
-                  tick={{ fontSize: 12 }}
+                <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
+                <XAxis
+                  dataKey="formattedDate"
+                  tick={{ fontSize: 12, fill: "#64748b" }}
                   axisLine={false}
                   tickLine={false}
                 />
-                <YAxis 
-                  tick={{ fontSize: 12 }}
+                <YAxis
+                  tick={{ fontSize: 12, fill: "#64748b" }}
                   axisLine={false}
                   tickLine={false}
                   tickFormatter={(value) => numeral(value).format("0a")}
@@ -126,17 +117,17 @@ const CardSalesSummary = () => {
                 <Tooltip
                   formatter={(value: number) => [
                     `${numeral(value).format("0,0.00")} ৳`,
-                    "Sales"
+                    "Sales",
                   ]}
                   labelFormatter={(label) => `Date: ${label}`}
                 />
                 <Line
                   type="monotone"
                   dataKey="totalAmount"
-                  stroke="#3b82f6"
+                  stroke={CHART_ACCENT}
                   strokeWidth={2}
-                  dot={{ strokeWidth: 2, r: 4 }}
-                  activeDot={{ r: 6 }}
+                  dot={{ strokeWidth: 2, r: 3, fill: CHART_ACCENT }}
+                  activeDot={{ r: 5 }}
                 />
               </LineChart>
             </ResponsiveContainer>

@@ -1,77 +1,53 @@
 "use client";
 
-import CardPopularProducts from "./CardPopularProducts";
 import CardPurchaseSummary from "./CardPurchaseSummary";
 import CardSalesSummary from "./CardSalesSummary";
-import CardExchangeSummary from "./CardExchangeSummary";
 import CardServiceSummary from "./CardServiceSummary";
 import CardStats from "./CardStats";
-import { useAppSelector } from "../redux";
-import pos from "../../../public/pos.jpg";
-import Image from "next/image";
-import { useSelector } from "react-redux";
-import { RootState } from "@/app/redux";
-import ProviderWrapper from "../(components)/ProviderWrapper";
+import Link from "next/link";
+import {
+  Package,
+  PackagePlus,
+  Store,
+  TrendingUp,
+} from "lucide-react";
+import { ModulePage, PageHeader } from "@/components/ui";
+
+const quickActions = [
+  { href: "/pos", label: "Open POS", icon: Store },
+  { href: "/sale", label: "Sales", icon: TrendingUp },
+  { href: "/product", label: "Products", icon: Package },
+  { href: "/purchase", label: "Purchases", icon: PackagePlus },
+];
 
 const Dashboard = () => {
-  const { isAuthenticated } = useSelector((state: RootState) => state.auth);
-  const showPanel = useAppSelector((state) => state.global.isPOSPanelOpen);
-  const isDarkMode = useAppSelector((state) => state.global.isDarkMode);
-
   return (
-    <>
-      {showPanel && isAuthenticated ? (
-        <div
-          className={`fixed inset-0 flex items-center justify-center`}
-        >
-          {/* Container with circular border */}
-          <div className="relative size-dvw mt-12 overflow-hidden">
-            <Image
-              src={pos}
-              alt="Floppy IT"
-              className="object-cover"
-              fill
-              priority
-            />
-          </div>
+    <ModulePage className="gap-4">
+      <PageHeader title="Dashboard" description="Today's ops snapshot" />
+      <CardStats />
+      <div className="flex flex-col gap-2">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+          Quick actions
+        </h2>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {quickActions.map(({ href, label, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              className="ui-surface flex items-center gap-2 p-3 text-sm font-medium text-[var(--text)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+            >
+              <Icon className="h-4 w-4 shrink-0" />
+              {label}
+            </Link>
+          ))}
         </div>
-      ) : (
-        <div className="grid grid-cols-4 mt-12 gap-4">
-          {/* Stats Cards */}
-          <div className="col-span-4">
-            <CardStats />
-          </div>
-          {/* Charts Row */}
-          <div className="col-span-4 md:col-span-2 row-span-1">
-            <CardSalesSummary />
-          </div>
-          <div className="col-span-4 md:col-span-2 row-span-1">
-            <CardPurchaseSummary />
-          </div>
-          {/* <div className="col-span-4 row-span-1">
-            <CardPopularProducts />
-          </div> */}
-          <div className="col-span-4 row-span-1">
-            <CardServiceSummary />
-          </div>
-          {/* <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            <div className="space-y-8">
-              <CardPopularProducts />
-              <CardServiceSummary />
-              <CardExchangeSummary />
-            </div>{" "}
-            <div className="space-y-8">
-              <CardSalesSummary />
-              <CardPurchaseSummary />
-            </div>
-          </div> */}
-          {/* Services Row
-          <div className="w-full">
-            <CardServiceSummary />
-          </div> */}
-        </div>
-      )}
-    </>
+      </div>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <CardSalesSummary />
+        <CardPurchaseSummary />
+      </div>
+      <CardServiceSummary />
+    </ModulePage>
   );
 };
 

@@ -1,9 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { useAppSelector } from "@/app/redux";
 import {
-  Redo2,
   ArrowLeft,
   Edit,
   Trash2,
@@ -17,7 +15,6 @@ import {
   CreditCard,
   Coins,
   RefreshCw,
-  Truck,
   X,
 } from "lucide-react";
 import {
@@ -26,6 +23,8 @@ import {
   useDeletePurchaseReturnMutation,
 } from "@/state/api";
 import ProviderWrapper from "@/app/(components)/ProviderWrapper";
+import { ModulePage, PageHeader, StatTile, LoadingBlock, ErrorBlock, Badge, Button } from "@/components/ui";
+import { statusTone, formatStatusLabel } from "@/lib/statusTone";
 
 interface PurchaseReturnItem {
   id: number;
@@ -58,26 +57,18 @@ const SinglePurchaseReturnPage = () => {
   const router = useRouter();
   const purchaseReturnId = parseInt(params.id as string);
 
-  const isSidebarCollapsed = useAppSelector(
-    (state) => state.global.isSidebarCollapsed
-  );
-
   // API calls
-  const { 
-    data: purchaseReturn, 
-    isLoading, 
-    error, 
-    refetch 
+  const {
+    data: purchaseReturn,
+    isLoading,
+    error,
+    refetch,
   } = useGetPurchaseReturnQuery(purchaseReturnId);
   const [updatePurchaseReturn] = useUpdatePurchaseReturnMutation();
   const [deletePurchaseReturn] = useDeletePurchaseReturnMutation();
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-
-  const getContentMargin = () => {
-    return "ml-0";
-  };
 
   const handleDelete = async () => {
     try {
@@ -105,191 +96,150 @@ const SinglePurchaseReturnPage = () => {
     try {
       await updatePurchaseReturn({
         id: purchaseReturnId,
-        ...formData
+        ...formData,
       }).unwrap();
-      
+
       refetch();
       handleCloseEditModal();
-      alert('Purchase return updated successfully!');
+      alert("Purchase return updated successfully!");
     } catch (error) {
       console.error("Failed to update purchase return:", error);
       alert("Failed to update purchase return. Please try again.");
     }
   };
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "completed":
-        return "bg-green-100 text-green-800";
-      case "pending":
-        return "bg-yellow-100 text-yellow-800";
-      case "rejected":
-        return "bg-red-100 text-red-800";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
-  };
-
   const getRefundMethodIcon = (method: string) => {
     switch (method) {
-      case "Cash": return <Coins className="w-5 h-5" />;
-      case "Credit Card": return <CreditCard className="w-5 h-5" />;
-      case "Bank Transfer": return <DollarSign className="w-5 h-5" />;
-      case "Credit Note": return <FileText className="w-5 h-5" />;
-      default: return <DollarSign className="w-5 h-5" />;
+      case "Cash":
+        return <Coins className="w-5 h-5" />;
+      case "Credit Card":
+        return <CreditCard className="w-5 h-5" />;
+      case "Bank Transfer":
+        return <DollarSign className="w-5 h-5" />;
+      case "Credit Note":
+        return <FileText className="w-5 h-5" />;
+      default:
+        return <DollarSign className="w-5 h-5" />;
     }
   };
 
   if (isLoading) {
     return (
-      <div className={`${getContentMargin()} p-6 min-h-screen bg-gray-50 flex items-center justify-center`}>
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading purchase return details...</p>
-        </div>
-      </div>
+      <ProviderWrapper>
+        <LoadingBlock label="Loading purchase return details…" />
+      </ProviderWrapper>
     );
   }
 
   if (error || !purchaseReturn) {
     return (
-      <div className={`${getContentMargin()} p-6 min-h-screen bg-gray-50 flex items-center justify-center`}>
-        <div className="text-center">
-          <Redo2 className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-red-800 mb-2">
-            Purchase Return Not Found
-          </h3>
-          <p className="text-red-600 mb-4">
-            The purchase return you're looking for doesn't exist or has been removed.
-          </p>
-          <div className="flex gap-3 justify-center">
-            <button
-              onClick={() => router.push("/purchasereturn")}
-              className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg"
-            >
-              Back to Purchase Returns
-            </button>
-            <button
-              onClick={refetch}
-              className="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg"
-            >
-              <RefreshCw className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </div>
+      <ProviderWrapper>
+        <ErrorBlock
+          title="Purchase return not found"
+          description="The purchase return you're looking for doesn't exist or has been removed."
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => router.push("/purchasereturn")}
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Back to Purchase Returns
+              </Button>
+              <Button size="sm" onClick={() => refetch()}>
+                <RefreshCw className="h-4 w-4" />
+                Retry
+              </Button>
+            </div>
+          }
+        />
+      </ProviderWrapper>
     );
   }
 
   return (
     <ProviderWrapper>
-      <div className={`${getContentMargin()} p-6 min-h-full border rounded-xl shadow-2xl transition-all duration-300 mt-12`}>
-        {/* Header */}
-        <div className="mb-6">
-          <div className="flex items-center gap-4 mb-4">
-            <button
-              onClick={() => router.push("/purchasereturn")}
-              className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </button>
-            <div>
-              <h1 className="text-2xl font-bold flex items-center gap-2">
-                <Redo2 className="w-6 h-6" />
-                Purchase Return Details
-              </h1>
-              <p className="mt-1 text-gray-600">Return: {purchaseReturn.return_number}</p>
-            </div>
-          </div>
-
-          <div className="flex justify-between items-center">
-            <div className="flex items-center gap-4">
-              <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(purchaseReturn.status)}`}>
-                {purchaseReturn.status}
-              </span>
-              <span className="text-sm text-gray-600">
-                {new Date(purchaseReturn.date).toLocaleDateString()}
-              </span>
-            </div>
-            <div className="flex gap-2">
-              <button
-                onClick={handlePrint}
-                className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
+      <ModulePage>
+        <PageHeader
+          title={`Return ${purchaseReturn.return_number}`}
+          description={`Dated ${new Date(purchaseReturn.date).toLocaleDateString()}`}
+          actions={
+            <div className="flex flex-wrap items-center gap-2 print:hidden">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => router.push("/purchasereturn")}
               >
-                <Printer className="w-4 h-4" />
+                <ArrowLeft className="h-4 w-4" />
+                Back
+              </Button>
+              <Button size="sm" variant="outline" onClick={handlePrint}>
+                <Printer className="h-4 w-4" />
                 Print
-              </button>
-              <button
-                onClick={handleEdit}
-                className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
-              >
-                <Edit className="w-4 h-4" />
+              </Button>
+              <Button size="sm" onClick={handleEdit}>
+                <Edit className="h-4 w-4" />
                 Edit
-              </button>
-              <button
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
                 onClick={() => setShowDeleteConfirm(true)}
-                className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="h-4 w-4" />
                 Delete
-              </button>
+              </Button>
             </div>
-          </div>
+          }
+        />
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <StatTile
+            label="Refund"
+            value={`৳${Number(purchaseReturn.total_amount).toFixed(2)}`}
+            icon={<DollarSign className="h-5 w-5" />}
+          />
+          <StatTile
+            label="Items"
+            value={String(purchaseReturn.items?.length || 0)}
+            icon={<Package className="h-5 w-5" />}
+          />
+          <StatTile
+            label="Method"
+            value={purchaseReturn.refund_method || "—"}
+            icon={getRefundMethodIcon(purchaseReturn.refund_method)}
+          />
+          <StatTile
+            label="Status"
+            value={
+              <span className="inline-flex align-middle text-xs font-medium normal-case tracking-normal">
+                <Badge tone={statusTone(purchaseReturn.status)}>
+                  {formatStatusLabel(purchaseReturn.status)}
+                </Badge>
+              </span>
+            }
+          />
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Main Content */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Supplier Information */}
-            <div className="rounded-lg shadow-sm border overflow-hidden">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          {/* Main: line items first */}
+          <div className="space-y-6 lg:col-span-2">
+            <div className="ui-surface overflow-hidden border border-[var(--border)] bg-[var(--surface)]">
               <div className="p-6">
-                <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-                  <User className="w-5 h-5" />
-                  Supplier Information
-                </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-500 mb-1">
-                      Supplier Name
-                    </label>
-                    <p className="text-lg font-semibold">{purchaseReturn.supplier_name}</p>
-                  </div>
-                  {purchaseReturn.supplier_phone && (
-                    <div>
-                      <label className="block text-sm font-medium text-gray-500 mb-1">
-                        Phone Number
-                      </label>
-                      <p className="text-lg">{purchaseReturn.supplier_phone}</p>
-                    </div>
-                  )}
-                  {purchaseReturn.supplier_address && (
-                    <div className="md:col-span-2">
-                      <label className="block text-sm font-medium text-gray-500 mb-1">
-                        Address
-                      </label>
-                      <p className="text-lg">{purchaseReturn.supplier_address}</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Return Items */}
-            <div className="rounded-lg shadow-sm border overflow-hidden">
-              <div className="p-6">
-                <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+                <h2 className="mb-4 flex items-center gap-2 text-xl font-bold">
                   <Package className="w-5 h-5" />
-                  Returned Items
+                  Returned Items ({purchaseReturn.items?.length || 0})
                 </h2>
                 <div className="overflow-x-auto">
                   <table className="w-full">
-                    <thead className="border-b">
+                    <thead className="border-b border-[var(--border)]">
                       <tr>
                         <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider">
                           Product
                         </th>
                         <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                          Quantity
+                          Qty
                         </th>
                         <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider">
                           Price
@@ -302,23 +252,27 @@ const SinglePurchaseReturnPage = () => {
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-200">
-                      {purchaseReturn.items.map((item) => (
+                    <tbody className="divide-y divide-[var(--border)]">
+                      {(purchaseReturn.items || []).map((item) => (
                         <tr key={item.id}>
-                          <td className="px-4 py-3 whitespace-nowrap">
+                          <td className="whitespace-nowrap px-4 py-3">
                             <div className="text-sm font-medium">{item.product_name}</div>
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap">
+                          <td className="whitespace-nowrap px-4 py-3">
                             <div className="text-sm">{item.quantity}</div>
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap">
+                          <td className="whitespace-nowrap px-4 py-3">
                             <div className="text-sm">৳{item.price}</div>
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap">
-                            <div className="text-sm font-medium">৳{item.quantity * item.price}</div>
+                          <td className="whitespace-nowrap px-4 py-3">
+                            <div className="text-sm font-medium">
+                              ৳{item.quantity * item.price}
+                            </div>
                           </td>
                           <td className="px-4 py-3">
-                            <div className="text-sm max-w-xs">{item.return_reason}</div>
+                            <div className="text-sm text-[var(--text-muted)] max-w-xs">
+                              {item.return_reason}
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -328,158 +282,110 @@ const SinglePurchaseReturnPage = () => {
               </div>
             </div>
 
-            {/* Return Details */}
-            <div className="rounded-lg shadow-sm border overflow-hidden">
-              <div className="p-6">
-                <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-                  <FileText className="w-5 h-5" />
-                  Return Details
-                </h2>
-                <div className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-500 mb-1">
-                        Return Number
-                      </label>
-                      <p className="text-lg font-semibold">{purchaseReturn.return_number}</p>
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-500 mb-1">
-                        Original Invoice
-                      </label>
-                      <p className="text-lg font-semibold text-blue-600">{purchaseReturn.original_invoice}</p>
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-500 mb-1">
-                      Return Reason
-                    </label>
-                    <p className="text-lg">{purchaseReturn.reason}</p>
-                  </div>
-                </div>
+            <div className="ui-surface border border-[var(--border)] bg-[var(--surface)] p-6 print:hidden">
+              <h3 className="mb-4 text-lg font-bold">Quick Actions</h3>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" onClick={handlePrint}>
+                  <Printer className="h-4 w-4" />
+                  Print Return Slip
+                </Button>
+                <Button variant="outline" size="sm" onClick={handlePrint}>
+                  <Download className="h-4 w-4" />
+                  Download PDF
+                </Button>
               </div>
             </div>
           </div>
 
-          {/* Sidebar */}
+          {/* Side meta: supplier / notes */}
           <div className="space-y-6">
-            {/* Refund Summary */}
-            <div className="rounded-lg shadow-sm border p-6">
-              <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-                <DollarSign className="w-5 h-5" />
-                Refund Summary
+            <div className="ui-surface border border-[var(--border)] bg-[var(--surface)] p-6">
+              <h3 className="mb-4 flex items-center gap-2 text-lg font-bold">
+                <User className="w-5 h-5" />
+                Supplier
               </h3>
               <div className="space-y-3">
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Total Refund Amount</span>
-                  <span className="text-2xl font-bold text-green-600">৳{purchaseReturn.total_amount}</span>
+                <div>
+                  <p className="text-xs text-[var(--text-muted)]">Name</p>
+                  <p className="font-semibold">{purchaseReturn.supplier_name}</p>
                 </div>
+                {purchaseReturn.supplier_phone ? (
+                  <div>
+                    <p className="text-xs text-[var(--text-muted)]">Phone</p>
+                    <p>{purchaseReturn.supplier_phone}</p>
+                  </div>
+                ) : null}
+                {purchaseReturn.supplier_address ? (
+                  <div>
+                    <p className="text-xs text-[var(--text-muted)]">Address</p>
+                    <p>{purchaseReturn.supplier_address}</p>
+                  </div>
+                ) : null}
               </div>
             </div>
 
-            {/* Refund Information */}
-            <div className="rounded-lg shadow-sm border p-6">
-              <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-                <CreditCard className="w-5 h-5" />
-                Refund Information
+            <div className="ui-surface border border-[var(--border)] bg-[var(--surface)] p-6">
+              <h3 className="mb-4 flex items-center gap-2 text-lg font-bold">
+                <FileText className="w-5 h-5" />
+                Return Details
               </h3>
               <div className="space-y-3">
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Refund Method</span>
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--text-muted)]">Return #</span>
+                  <span className="font-mono font-semibold">
+                    {purchaseReturn.return_number}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--text-muted)]">Invoice</span>
+                  <span className="font-semibold text-[var(--accent)]">
+                    {purchaseReturn.original_invoice}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--text-muted)]">Method</span>
                   <span className="font-semibold flex items-center gap-2">
                     {getRefundMethodIcon(purchaseReturn.refund_method)}
                     {purchaseReturn.refund_method}
                   </span>
                 </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Status</span>
-                  <span className={`font-semibold ${
-                    purchaseReturn.status === "completed" ? "text-green-600" :
-                    purchaseReturn.status === "pending" ? "text-yellow-600" : "text-red-600"
-                  }`}>
-                    {purchaseReturn.status}
-                  </span>
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--text-muted)]">Shipping</span>
+                  <Badge tone={statusTone(purchaseReturn.status)}>
+                    {purchaseReturn.status === "completed" ? "Returned" : "In Process"}
+                  </Badge>
                 </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Return Date</span>
+                <div className="border-t border-[var(--border)] pt-3">
+                  <p className="mb-1 text-xs text-[var(--text-muted)]">Reason</p>
+                  <p className="whitespace-pre-wrap text-sm">{purchaseReturn.reason}</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="ui-surface border border-[var(--border)] bg-[var(--surface)] p-6">
+              <h3 className="mb-4 flex items-center gap-2 text-lg font-bold">
+                <Calendar className="w-5 h-5" />
+                Dates
+              </h3>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--text-muted)]">Return Date</span>
                   <span className="font-semibold">
                     {new Date(purchaseReturn.date).toLocaleDateString()}
                   </span>
                 </div>
-              </div>
-            </div>
-
-            {/* Shipping Information */}
-            <div className="rounded-lg shadow-sm border p-6">
-              <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-                <Truck className="w-5 h-5" />
-                Shipping Information
-              </h3>
-              <div className="space-y-3">
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Return Status</span>
-                  <span className={`font-semibold ${
-                    purchaseReturn.status === "completed" ? "text-green-600" : "text-yellow-600"
-                  }`}>
-                    {purchaseReturn.status === "completed" ? "Returned" : "In Process"}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Additional Information */}
-            <div className="rounded-lg shadow-sm border p-6">
-              <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-                <Calendar className="w-5 h-5" />
-                Additional Information
-              </h3>
-              <div className="space-y-3">
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Created</span>
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--text-muted)]">Created</span>
                   <span className="text-sm">
                     {new Date(purchaseReturn.created_at).toLocaleDateString()}
                   </span>
                 </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Last Updated</span>
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--text-muted)]">Updated</span>
                   <span className="text-sm">
                     {new Date(purchaseReturn.updated_at).toLocaleDateString()}
                   </span>
                 </div>
-              </div>
-            </div>
-
-            {/* Quick Actions */}
-            <div className="rounded-lg shadow-sm border p-6">
-              <h3 className="text-lg font-bold mb-4">Quick Actions</h3>
-              <div className="space-y-2">
-                <button
-                  onClick={handlePrint}
-                  className="w-full text-left p-3 border rounded-lg hover:bg-gray-50 transition-colors flex items-center gap-2"
-                >
-                  <Printer className="w-4 h-4" />
-                  <div>
-                    <div className="font-medium">Print Return Slip</div>
-                    <div className="text-sm text-gray-500">Generate printable return slip</div>
-                  </div>
-                </button>
-                <button className="w-full text-left p-3 border rounded-lg hover:bg-gray-50 transition-colors flex items-center gap-2">
-                  <Download className="w-4 h-4" />
-                  <div>
-                    <div className="font-medium">Download PDF</div>
-                    <div className="text-sm text-gray-500">Download as PDF file</div>
-                  </div>
-                </button>
-                <button
-                  onClick={() => router.push("/purchasereturn")}
-                  className="w-full text-left p-3 border rounded-lg hover:bg-gray-50 transition-colors flex items-center gap-2"
-                >
-                  <Redo2 className="w-4 h-4" />
-                  <div>
-                    <div className="font-medium">All Returns</div>
-                    <div className="text-sm text-gray-500">View all purchase returns</div>
-                  </div>
-                </button>
               </div>
             </div>
           </div>
@@ -496,10 +402,12 @@ const SinglePurchaseReturnPage = () => {
                   </div>
                   <h3 className="text-lg font-bold">Delete Purchase Return</h3>
                 </div>
-                
+
                 <p className="text-gray-600 mb-6">
-                  Are you sure you want to delete purchase return <strong>{purchaseReturn.return_number}</strong>? 
-                  This action cannot be undone and will affect your inventory and financial records.
+                  Are you sure you want to delete purchase return{" "}
+                  <strong>{purchaseReturn.return_number}</strong>? This action
+                  cannot be undone and will affect your inventory and financial
+                  records.
                 </p>
 
                 <div className="flex justify-end gap-3">
@@ -520,252 +428,254 @@ const SinglePurchaseReturnPage = () => {
             </div>
           </div>
         )}
-      </div>
 
-      {/* Edit Purchase Return Modal */}
-      {isEditModalOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-hidden">
-            <div className="flex items-center justify-between p-6 border-b">
-              <h2 className="text-xl font-semibold flex items-center gap-2">
-                <Edit className="w-5 h-5" />
-                Edit Purchase Return
-              </h2>
-              <button
-                onClick={handleCloseEditModal}
-                className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        {/* Edit Purchase Return Modal */}
+        {isEditModalOpen && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-lg shadow-xl print:shadow-none w-full max-w-4xl max-h-[90vh] overflow-hidden">
+              <div className="flex items-center justify-between p-6 border-b">
+                <h2 className="text-xl font-semibold flex items-center gap-2">
+                  <Edit className="w-5 h-5" />
+                  Edit Purchase Return
+                </h2>
+                <button
+                  onClick={handleCloseEditModal}
+                  className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
 
-            <div className="p-6 overflow-y-auto max-h-[70vh]">
-              <form 
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const formData = new FormData(e.currentTarget);
-                  const data = Object.fromEntries(formData.entries());
-                  handleSaveEdit(data);
-                }}
-                className="space-y-6"
-              >
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-6 overflow-y-auto max-h-[70vh]">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const formData = new FormData(e.currentTarget);
+                    const data = Object.fromEntries(formData.entries());
+                    handleSaveEdit(data);
+                  }}
+                  className="space-y-6"
+                >
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Return Number
+                      </label>
+                      <input
+                        type="text"
+                        name="return_number"
+                        defaultValue={purchaseReturn.return_number}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[var(--accent)]"
+                        required
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Original Invoice
+                      </label>
+                      <input
+                        type="text"
+                        name="original_invoice"
+                        defaultValue={purchaseReturn.original_invoice}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[var(--accent)]"
+                        required
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Supplier Name
+                      </label>
+                      <input
+                        type="text"
+                        name="supplier_name"
+                        defaultValue={purchaseReturn.supplier_name}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[var(--accent)]"
+                        required
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Supplier Phone
+                      </label>
+                      <input
+                        type="tel"
+                        name="supplier_phone"
+                        defaultValue={purchaseReturn.supplier_phone}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[var(--accent)]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Date
+                      </label>
+                      <input
+                        type="date"
+                        name="date"
+                        defaultValue={purchaseReturn.date}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[var(--accent)]"
+                        required
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Status
+                      </label>
+                      <select
+                        name="status"
+                        defaultValue={purchaseReturn.status}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[var(--accent)]"
+                      >
+                        <option value="pending">Pending</option>
+                        <option value="completed">Completed</option>
+                        <option value="rejected">Rejected</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Refund Method
+                      </label>
+                      <select
+                        name="refund_method"
+                        defaultValue={purchaseReturn.refund_method}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[var(--accent)]"
+                      >
+                        <option value="Cash">Cash</option>
+                        <option value="Credit Card">Credit Card</option>
+                        <option value="Bank Transfer">Bank Transfer</option>
+                        <option value="Credit Note">Credit Note</option>
+                        <option value="Supplier Credit">Supplier Credit</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Total Amount
+                      </label>
+                      <input
+                        type="number"
+                        name="total_amount"
+                        step="0.01"
+                        defaultValue={purchaseReturn.total_amount}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[var(--accent)]"
+                        required
+                      />
+                    </div>
+                  </div>
+
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Return Number
+                      Reason
                     </label>
-                    <input
-                      type="text"
-                      name="return_number"
-                      defaultValue={purchaseReturn.return_number}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                    <textarea
+                      name="reason"
+                      defaultValue={purchaseReturn.reason}
+                      rows={3}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[var(--accent)]"
                       required
                     />
                   </div>
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Original Invoice
+                      Supplier Address
                     </label>
-                    <input
-                      type="text"
-                      name="original_invoice"
-                      defaultValue={purchaseReturn.original_invoice}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                      required
+                    <textarea
+                      name="supplier_address"
+                      defaultValue={purchaseReturn.supplier_address}
+                      rows={2}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[var(--accent)]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Supplier Name
-                    </label>
-                    <input
-                      type="text"
-                      name="supplier_name"
-                      defaultValue={purchaseReturn.supplier_name}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                      required
-                    />
+                    <h3 className="text-lg font-medium mb-4">Return Items</h3>
+                    <div className="space-y-4">
+                      {purchaseReturn.items.map((item, index) => (
+                        <div
+                          key={item.id}
+                          className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 border rounded-lg"
+                        >
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                              Product
+                            </label>
+                            <input
+                              type="text"
+                              name={`items[${index}].product_name`}
+                              defaultValue={item.product_name}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[var(--accent)]"
+                              placeholder="Product name"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                              Quantity
+                            </label>
+                            <input
+                              type="number"
+                              name={`items[${index}].quantity`}
+                              defaultValue={item.quantity}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[var(--accent)]"
+                              placeholder="Quantity"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                              Price
+                            </label>
+                            <input
+                              type="number"
+                              name={`items[${index}].price`}
+                              step="0.01"
+                              defaultValue={item.price}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[var(--accent)]"
+                              placeholder="Price"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                              Reason
+                            </label>
+                            <input
+                              type="text"
+                              name={`items[${index}].return_reason`}
+                              defaultValue={item.return_reason}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[var(--accent)]"
+                              placeholder="Return reason"
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Supplier Phone
-                    </label>
-                    <input
-                      type="tel"
-                      name="supplier_phone"
-                      defaultValue={purchaseReturn.supplier_phone}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Date
-                    </label>
-                    <input
-                      type="date"
-                      name="date"
-                      defaultValue={purchaseReturn.date}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Status
-                    </label>
-                    <select
-                      name="status"
-                      defaultValue={purchaseReturn.status}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                  <div className="flex justify-end gap-3 pt-6 border-t">
+                    <button
+                      type="button"
+                      onClick={handleCloseEditModal}
+                      className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
                     >
-                      <option value="pending">Pending</option>
-                      <option value="completed">Completed</option>
-                      <option value="rejected">Rejected</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Refund Method
-                    </label>
-                    <select
-                      name="refund_method"
-                      defaultValue={purchaseReturn.refund_method}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-4 py-2 bg-[var(--accent)] text-white rounded-lg hover:bg-[var(--accent)] transition-colors flex items-center gap-2"
                     >
-                      <option value="Cash">Cash</option>
-                      <option value="Credit Card">Credit Card</option>
-                      <option value="Bank Transfer">Bank Transfer</option>
-                      <option value="Credit Note">Credit Note</option>
-                      <option value="Supplier Credit">Supplier Credit</option>
-                    </select>
+                      Update Return
+                    </button>
                   </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Total Amount
-                    </label>
-                    <input
-                      type="number"
-                      name="total_amount"
-                      step="0.01"
-                      defaultValue={purchaseReturn.total_amount}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Reason
-                  </label>
-                  <textarea
-                    name="reason"
-                    defaultValue={purchaseReturn.reason}
-                    rows={3}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Supplier Address
-                  </label>
-                  <textarea
-                    name="supplier_address"
-                    defaultValue={purchaseReturn.supplier_address}
-                    rows={2}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                  />
-                </div>
-
-                {/* Items Section */}
-                <div>
-                  <h3 className="text-lg font-medium mb-4">Return Items</h3>
-                  <div className="space-y-4">
-                    {purchaseReturn.items.map((item, index) => (
-                      <div key={item.id} className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 border rounded-lg">
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
-                            Product
-                          </label>
-                          <input
-                            type="text"
-                            name={`items[${index}].product_name`}
-                            defaultValue={item.product_name}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                            placeholder="Product name"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
-                            Quantity
-                          </label>
-                          <input
-                            type="number"
-                            name={`items[${index}].quantity`}
-                            defaultValue={item.quantity}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                            placeholder="Quantity"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
-                            Price
-                          </label>
-                          <input
-                            type="number"
-                            name={`items[${index}].price`}
-                            step="0.01"
-                            defaultValue={item.price}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                            placeholder="Price"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
-                            Reason
-                          </label>
-                          <input
-                            type="text"
-                            name={`items[${index}].return_reason`}
-                            defaultValue={item.return_reason}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                            placeholder="Return reason"
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex justify-end gap-3 pt-6 border-t">
-                  <button
-                    type="button"
-                    onClick={handleCloseEditModal}
-                    className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors flex items-center gap-2"
-                  >
-                    Update Return
-                  </button>
-                </div>
-              </form>
+                </form>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </ModulePage>
     </ProviderWrapper>
   );
 };

@@ -1,7 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { useAppSelector } from "@/app/redux";
 import {
   ArrowLeft,
   Edit,
@@ -46,16 +45,14 @@ import {
 } from "@/state/api";
 import type { Sale, SaleItem, Product, Customer } from "@/state/api";
 import ProviderWrapper from "@/app/(components)/ProviderWrapper";
+import { ModulePage, PageHeader, StatTile, LoadingBlock, ErrorBlock, Badge, Button } from "@/components/ui";
+import { statusTone, formatStatusLabel } from "@/lib/statusTone";
 
 const SingleSalePage = () => {
   const params = useParams();
   const router = useRouter();
   const saleId = parseInt(params.id as string);
 
-  const isSidebarCollapsed = useAppSelector(
-    (state) => state.global.isSidebarCollapsed
-  );
-  const isDarkMode = useAppSelector((state) => state.global.isDarkMode);
 
   // API calls
   const { data: sale, isLoading, error, refetch } = useGetSaleQuery(saleId);
@@ -205,11 +202,16 @@ const SingleSalePage = () => {
       const subtotal = editForm.items.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0);
       const totalAmount = subtotal - editForm.totaldiscount + editForm.tax + editForm.shipping;
       
-      let totalPaid = editForm.totalPaid;
+      let totalPaid = Math.max(0, Number(editForm.totalPaid) || 0);
       if (editForm.status === "completed") totalPaid = totalAmount;
-      else if (editForm.status === "partially_paid") {
-        // Keep the current totalPaid value for partially paid
-      }
+      else totalPaid = Math.min(totalPaid, totalAmount);
+
+      const statusMap: Record<typeof editForm.status, string> = {
+        pending: "Pending",
+        completed: "Completed",
+        cancelled: "Cancelled",
+        partially_paid: "Pending",
+      };
 
       const updateData = {
         customer_id: editForm.customer_id,
@@ -217,6 +219,7 @@ const SingleSalePage = () => {
         totalAmount,
         totaldiscount: editForm.totaldiscount,
         dueDate: editForm.dueDate,
+        status: statusMap[editForm.status],
       };
 
       await updateSale({
@@ -297,22 +300,6 @@ const SingleSalePage = () => {
     });
   };
 
-  const getStatusColor = (status?: string) => {
-    const saleStatus = status?.toLowerCase();
-    switch (saleStatus) {
-      case "completed":
-        return "bg-green-100 text-green-800";
-      case "pending":
-        return "bg-yellow-100 text-yellow-800";
-      case "cancelled":
-        return "bg-red-100 text-red-800";
-      case "partially_paid":
-        return "bg-blue-100 text-blue-800";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
-  };
-
   // Calculate totals
   const subtotal = editForm.items.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0);
   const discountAmount = editForm.totaldiscount;
@@ -323,206 +310,114 @@ const SingleSalePage = () => {
 
   if (isLoading) {
     return (
-      <div
-        className={`${getContentMargin()} p-6 min-h-screen flex items-center justify-center`}
-      >
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading sale details...</p>
-        </div>
-      </div>
+      <ProviderWrapper>
+        <LoadingBlock label="Loading sale details…" />
+      </ProviderWrapper>
     );
   }
 
   if (error || !sale) {
     return (
-      <div
-        className={`${getContentMargin()} p-6 min-h-screen flex items-center justify-center`}
-      >
-        <div className="text-center">
-          <TrendingUp className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-red-800 mb-2">
-            Sale Not Found
-          </h3>
-          <p className="text-red-600 mb-4">
-            The sale you're looking for doesn't exist or has been removed.
-          </p>
-          <div className="flex gap-3 justify-center">
-            <button
-              onClick={() => router.push("/sale")}
-              className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg"
-            >
-              Back to Sales
-            </button>
-            <button
-              onClick={refetch}
-              className="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg flex items-center gap-2"
-            >
-              <RefreshCw className="w-4 h-4" />
-              Retry
-            </button>
-          </div>
-        </div>
-      </div>
+      <ProviderWrapper>
+        <ErrorBlock
+          title="Sale not found"
+          description="The sale you're looking for doesn't exist or has been removed."
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button variant="outline" size="sm" onClick={() => router.push("/sale")}>
+                <ArrowLeft className="h-4 w-4" />
+                Back to Sales
+              </Button>
+              <Button size="sm" onClick={() => refetch()}>
+                <RefreshCw className="h-4 w-4" />
+                Retry
+              </Button>
+            </div>
+          }
+        />
+      </ProviderWrapper>
     );
   }
 
   const originalDueAmount = Number(sale.totalAmount) - Number(sale.totalPaid);
   const originalNetRevenue = Number(sale.totalAmount) - (Number(sale.totaldiscount) || 0);
+  const displayStatus =
+    Number(sale.totalPaid) >= Number(sale.totalAmount)
+      ? "completed"
+      : Number(sale.totalPaid) > 0
+        ? "partially_paid"
+        : sale.status === "Cancelled"
+          ? "cancelled"
+          : sale.status || "pending";
 
   return (
     <ProviderWrapper>
-    <div
-      className={`${getContentMargin()} p-6 min-h-full border rounded-xl shadow-2xl transition-all duration-300 mt-12 ${isDarkMode ? "bg-gray-800/50 border-gray-700" : "bg-white/50 border-gray-200"}`}
-    >
-      {/* Header */}
-      <div className="mb-6">
-        <div className="flex items-center gap-4 mb-4">
-          <button
-            onClick={() => router.push("/sale")}
-            className="p-2 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div>
-            <h1 className="text-2xl font-bold flex items-center gap-2">
-              <TrendingUp className="w-6 h-6" />
-              Sale Details
-            </h1>
-            <div className="mt-1 text-gray-600 flex flex-wrap gap-4">
-              <span className="flex items-center gap-1">
-                <Tag className="w-4 h-4" />
-                Invoice: {sale.saleNo}
-              </span>
-              {sale.status && (
-                <span
-                  className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium capitalize ${getStatusColor(sale.status)}`}
-                >
-                  {sale.status}
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex justify-between items-center">
-          <div className="flex items-center gap-4">
-            <span className="text-sm text-gray-600 flex items-center gap-1">
-              <Calendar className="w-4 h-4" />
-              Created: {new Date(sale.createdAt).toLocaleDateString()}
-            </span>
-            <span className="text-sm text-gray-600 flex items-center gap-1">
-              <Clock className="w-4 h-4" />
-              Updated: {new Date(sale.updatedAt).toLocaleDateString()}
-            </span>
-          </div>
-          <div className="flex gap-2">
-            <button
-              onClick={handlePrint}
-              className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
+    <ModulePage>
+      <PageHeader
+        title={`Sale ${sale.saleNo || `#${sale.id}`}`}
+        description={`Created ${new Date(sale.createdAt).toLocaleDateString()}`}
+        actions={
+          <div className="flex flex-wrap items-center gap-2 print:hidden">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.push("/sale")}
             >
-              <Printer className="w-4 h-4" />
+              <ArrowLeft className="h-4 w-4" />
+              Back
+            </Button>
+            <Button size="sm" variant="outline" onClick={handlePrint}>
+              <Printer className="h-4 w-4" />
               Print
-            </button>
-            <button
-              onClick={handleEdit}
-              className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
-            >
-              <Edit className="w-4 h-4" />
+            </Button>
+            <Button size="sm" onClick={handleEdit}>
+              <Edit className="h-4 w-4" />
               Edit
-            </button>
-            {/* <button
-              onClick={() => setShowDeleteConfirm(true)}
-              className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
-            >
-              <Trash2 className="w-4 h-4" />
-              Delete
-            </button> */}
+            </Button>
           </div>
-        </div>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatTile
+          label="Total"
+          value={`৳${Number(sale.totalAmount).toFixed(2)}`}
+          icon={<DollarSign className="h-5 w-5" />}
+        />
+        <StatTile
+          label="Paid"
+          value={`৳${Number(sale.totalPaid).toFixed(2)}`}
+          icon={<CheckCircle className="h-5 w-5" />}
+        />
+        <StatTile
+          label="Due"
+          value={`৳${originalDueAmount.toFixed(2)}`}
+          icon={<AlertCircle className="h-5 w-5" />}
+        />
+        <StatTile
+          label="Status"
+          value={
+            <span className="inline-flex align-middle text-xs font-medium normal-case tracking-normal">
+              <Badge tone={statusTone(displayStatus)}>
+                {formatStatusLabel(displayStatus)}
+              </Badge>
+            </span>
+          }
+        />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Main Content */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Customer Information */}
-          <div className={`rounded-lg shadow-sm border overflow-hidden ${isDarkMode ? "bg-gray-800/50 border-gray-700" : "bg-white/50 border-gray-200"}`}>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {/* Main: line items first */}
+        <div className="space-y-6 lg:col-span-2">
+          <div className="ui-surface overflow-hidden border border-[var(--border)] bg-[var(--surface)]">
             <div className="p-6">
-              <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-                <User className="w-5 h-5" />
-                Customer Information
-              </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-500 mb-1">
-                    Customer Name
-                  </label>
-                  <p className="text-lg font-semibold">
-                    {sale.Customers?.name || "N/A"}
-                  </p>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-500 mb-1">
-                    Phone Number
-                  </label>
-                  <p className="text-lg">{sale.Customers?.phone || "N/A"}</p>
-                </div>
-                {sale.Customers?.email && (
-                  <div>
-                    <label className="block text-sm font-medium text-gray-500 mb-1">
-                      Email
-                    </label>
-                    <p className="text-lg">{sale.Customers.email}</p>
-                  </div>
-                )}
-                {sale.Customers?.address && (
-                  <div className="md:col-span-2">
-                    <label className="block text-sm font-medium text-gray-500 mb-1">
-                      Address
-                    </label>
-                    <p className="text-lg">{sale.Customers.address}</p>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Sales Person Information */}
-          <div className={`rounded-lg shadow-sm border overflow-hidden ${isDarkMode ? "bg-gray-800/50 border-gray-700" : "bg-white/50 border-gray-200"}`}>
-            <div className="p-6">
-              <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-                <User className="w-5 h-5" />
-                Sales Person Information
-              </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-500 mb-1">
-                    Sales Person Name
-                  </label>
-                  <p className="text-lg font-semibold">
-                    {sale.Users?.name || "N/A"}
-                  </p>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-500 mb-1">
-                    Email
-                  </label>
-                  <p className="text-lg">{sale.Users?.email || "N/A"}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Items Table */}
-          <div className={`rounded-lg shadow-sm border overflow-hidden ${isDarkMode ? "bg-gray-800/50 border-gray-700" : "bg-white/50 border-gray-200"}`}>
-            <div className="p-6">
-              <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+              <h2 className="mb-4 flex items-center gap-2 text-xl font-bold">
                 <Package className="w-5 h-5" />
                 Items Sold ({sale.SalesItems.length} items)
               </h2>
               <div className="overflow-x-auto">
                 <table className="w-full">
-                  <thead className={`border-b ${isDarkMode ? "border-gray-700" : "border-gray-200"}`}>
+                  <thead className={`border-b border-[var(--border)]`}>
                     <tr>
                       <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider">
                         Product Details
@@ -541,11 +436,11 @@ const SingleSalePage = () => {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className={`divide-y ${isDarkMode ? "divide-gray-700" : "divide-gray-200"}`}>
+                  <tbody className={`divide-y divide-[var(--border)]`}>
                     {sale.SalesItems.map((item) => {
-                      const subtotal = item.quantity * Number(item.unitPrice);
+                      const lineSubtotal = item.quantity * Number(item.unitPrice);
                       const itemDiscount = Number(item.discount) || 0;
-                      const netSubtotal = subtotal - itemDiscount;
+                      const netSubtotal = lineSubtotal - itemDiscount;
 
                       return (
                         <tr key={item.id}>
@@ -553,35 +448,27 @@ const SingleSalePage = () => {
                             <div className="text-sm font-medium">
                               {item.Products?.name || "N/A"}
                             </div>
-                            <div className="text-xs text-gray-500 mt-1">
+                            <div className="mt-1 text-xs text-[var(--text-muted)]">
                               <div>Code: {item.Products?.productCode || "N/A"}</div>
                               {item.Products?.specification && (
                                 <div>Spec: {item.Products.specification}</div>
                               )}
-                              <div className="flex items-center gap-2 mt-1">
-                                <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs ${
-                                  item.Products?.productType === "New" 
-                                    ? "bg-blue-100 text-blue-800" 
-                                    : "bg-purple-100 text-purple-800"
-                                }`}>
-                                  {item.Products?.productType}
-                                </span>
-                                <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs ${
-                                  item.Products?.status === "Active"
-                                    ? "bg-green-100 text-green-800"
-                                    : item.Products?.status === "Unavailable"
-                                    ? "bg-yellow-100 text-yellow-800"
-                                    : "bg-red-100 text-red-800"
-                                }`}>
-                                  {item.Products?.status}
-                                </span>
+                              <div className="mt-1 flex flex-wrap items-center gap-2">
+                                {item.Products?.productType ? (
+                                  <Badge tone="info">{item.Products.productType}</Badge>
+                                ) : null}
+                                {item.Products?.status ? (
+                                  <Badge tone={statusTone(item.Products.status)}>
+                                    {formatStatusLabel(item.Products.status)}
+                                  </Badge>
+                                ) : null}
                               </div>
                               {item.salesItemSerials && item.salesItemSerials.length > 0 && (
                                 <div className="mt-2">
-                                  <div className="font-medium text-xs">Serials:</div>
-                                  <div className="flex flex-wrap gap-1 mt-1">
-                                    {item.salesItemSerials.map((serial, index) => (
-                                      <span key={serial.id} className="inline-flex items-center gap-1 px-2 py-1 bg-gray-100 rounded text-xs">
+                                  <div className="text-xs font-medium">Serials:</div>
+                                  <div className="mt-1 flex flex-wrap gap-1">
+                                    {item.salesItemSerials.map((serial) => (
+                                      <span key={serial.id} className="inline-flex items-center gap-1 rounded bg-[var(--bg-muted)] px-2 py-1 text-xs">
                                         {serial.ProductSerials?.serial}
                                         {serial.ProductSerials?.warranty === "Yes" && (
                                           <span className="text-green-600">✓</span>
@@ -593,37 +480,37 @@ const SingleSalePage = () => {
                               )}
                             </div>
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap">
+                          <td className="whitespace-nowrap px-4 py-3">
                             <div className="text-sm font-medium">{item.quantity}</div>
                             {item.Products?.useIndividualSerials && (
-                              <div className="text-xs text-gray-500">Serialized</div>
+                              <div className="text-xs text-[var(--text-muted)]">Serialized</div>
                             )}
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap">
+                          <td className="whitespace-nowrap px-4 py-3">
                             <div className="text-sm">
                               ৳{Number(item.unitPrice).toFixed(2)}
                             </div>
-                            <div className="text-xs text-gray-500">
+                            <div className="text-xs text-[var(--text-muted)]">
                               Retail: ৳{Number(item.Products?.retailPrice || 0).toFixed(2)}
                             </div>
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap">
+                          <td className="whitespace-nowrap px-4 py-3">
                             <div className="text-sm">
                               ৳{itemDiscount.toFixed(2)}
                             </div>
                             {itemDiscount > 0 && (
-                              <div className="text-xs text-gray-500">
-                                {((itemDiscount / subtotal) * 100).toFixed(1)}%
+                              <div className="text-xs text-[var(--text-muted)]">
+                                {((itemDiscount / lineSubtotal) * 100).toFixed(1)}%
                               </div>
                             )}
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap">
+                          <td className="whitespace-nowrap px-4 py-3">
                             <div className="text-sm font-medium">
                               ৳{netSubtotal.toFixed(2)}
                             </div>
                             {itemDiscount > 0 && (
-                              <div className="text-xs text-gray-500 line-through">
-                                ৳{subtotal.toFixed(2)}
+                              <div className="text-xs text-[var(--text-muted)] line-through">
+                                ৳{lineSubtotal.toFixed(2)}
                               </div>
                             )}
                           </td>
@@ -635,184 +522,116 @@ const SingleSalePage = () => {
               </div>
             </div>
           </div>
+
+          <div className="ui-surface border border-[var(--border)] bg-[var(--surface)] p-6 print:hidden">
+            <h3 className="mb-4 text-lg font-bold">Quick Actions</h3>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => router.push(`/sale/${saleId}/return`)}
+              >
+                <RefreshCw className="h-4 w-4" />
+                Create Return
+              </Button>
+              <Button variant="outline" size="sm" onClick={handlePrint}>
+                <Download className="h-4 w-4" />
+                Download PDF
+              </Button>
+            </div>
+          </div>
         </div>
 
-        {/* Sidebar */}
+        {/* Side meta: customer / salesperson / notes */}
         <div className="space-y-6">
-          {/* Sale Summary */}
-          <div className={`rounded-lg shadow-sm border p-6 ${isDarkMode ? "bg-gray-800/50 border-gray-700" : "bg-white/50 border-gray-200"}`}>
-            <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-              <FileText className="w-5 h-5" />
-              Sale Summary
+          <div className="ui-surface border border-[var(--border)] bg-[var(--surface)] p-6">
+            <h3 className="mb-4 flex items-center gap-2 text-lg font-bold">
+              <User className="w-5 h-5" />
+              Customer
             </h3>
             <div className="space-y-3">
-              <div className="flex justify-between items-center">
-                <span className="text-gray-600">Total Items</span>
-                <span className="font-semibold">
-                  {sale.SalesItems.reduce((sum, item) => sum + item.quantity, 0)}
-                </span>
+              <div>
+                <p className="text-xs text-[var(--text-muted)]">Name</p>
+                <p className="font-semibold">{sale.Customers?.name || "N/A"}</p>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-gray-600">Gross Amount</span>
-                <span className="font-semibold">
-                  ৳{Number(sale.totalAmount).toFixed(2)}
-                </span>
+              <div>
+                <p className="text-xs text-[var(--text-muted)]">Phone</p>
+                <p>{sale.Customers?.phone || "N/A"}</p>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-gray-600 flex items-center gap-1">
-                  <Percent className="w-4 h-4" />
-                  Total Discount
-                </span>
-                <span className="font-semibold text-orange-600">
-                  ৳{Number(sale.totaldiscount || 0).toFixed(2)}
-                </span>
+              {sale.Customers?.email ? (
+                <div>
+                  <p className="text-xs text-[var(--text-muted)]">Email</p>
+                  <p>{sale.Customers.email}</p>
+                </div>
+              ) : null}
+              {sale.Customers?.address ? (
+                <div>
+                  <p className="text-xs text-[var(--text-muted)]">Address</p>
+                  <p>{sale.Customers.address}</p>
+                </div>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="ui-surface border border-[var(--border)] bg-[var(--surface)] p-6">
+            <h3 className="mb-4 flex items-center gap-2 text-lg font-bold">
+              <User className="w-5 h-5" />
+              Salesperson
+            </h3>
+            <div className="space-y-3">
+              <div>
+                <p className="text-xs text-[var(--text-muted)]">Name</p>
+                <p className="font-semibold">{sale.Users?.name || "N/A"}</p>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-gray-600">Net Amount</span>
-                <span className="font-semibold text-blue-600">
-                  ৳{originalNetRevenue.toFixed(2)}
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-gray-600">Total Paid</span>
-                <span className="font-semibold text-green-600">
-                  ৳{Number(sale.totalPaid).toFixed(2)}
-                </span>
-              </div>
-              <div className={`border-t pt-3 flex justify-between items-center ${isDarkMode ? "border-gray-700" : "border-gray-200"}`}>
-                <span className="text-lg font-bold">Due Amount</span>
-                <span
-                  className={`text-lg font-bold ${
-                    originalDueAmount > 0 ? "text-red-600" : "text-green-600"
-                  }`}
-                >
-                  ৳{originalDueAmount.toFixed(2)}
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-gray-600">Payment Status</span>
-                <span
-                  className={`font-semibold ${
-                    originalDueAmount === 0 ? "text-green-600" : "text-yellow-600"
-                  }`}
-                >
-                  {originalDueAmount === 0 ? "Fully Paid" : "Partial Payment"}
-                </span>
+              <div>
+                <p className="text-xs text-[var(--text-muted)]">Email</p>
+                <p>{sale.Users?.email || "N/A"}</p>
               </div>
             </div>
           </div>
 
-          {/* Payment Information */}
-          <div className={`rounded-lg shadow-sm border p-6 ${isDarkMode ? "bg-gray-800/50 border-gray-700" : "bg-white/50 border-gray-200"}`}>
-            <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-              <DollarSign className="w-5 h-5" />
-              Payment Information
+          <div className="ui-surface border border-[var(--border)] bg-[var(--surface)] p-6">
+            <h3 className="mb-4 flex items-center gap-2 text-lg font-bold">
+              <FileText className="w-5 h-5" />
+              Notes & Payment
             </h3>
             <div className="space-y-3">
-              <div className="flex justify-between items-center">
-                <span className="text-gray-600">Invoice Number</span>
-                <span className="font-mono font-semibold">
-                  {sale.saleNo}
-                </span>
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--text-muted)]">Invoice</span>
+                <span className="font-mono font-semibold">{sale.saleNo}</span>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-gray-600">Due Date</span>
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--text-muted)]">Due Date</span>
                 <span className="font-semibold">
                   {sale.dueDate
                     ? new Date(sale.dueDate).toLocaleDateString()
                     : "Not Set"}
                 </span>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-gray-600">Payment Ratio</span>
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--text-muted)]">Discount</span>
                 <span className="font-semibold">
-                  {((Number(sale.totalPaid) / Number(sale.totalAmount)) * 100).toFixed(1)}%
+                  ৳{Number(sale.totaldiscount || 0).toFixed(2)}
                 </span>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-gray-600">Created Date</span>
-                <span className="font-semibold">
-                  {new Date(sale.createdAt).toLocaleDateString()}
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--text-muted)]">Net</span>
+                <span className="font-semibold text-[var(--accent)]">
+                  ৳{originalNetRevenue.toFixed(2)}
                 </span>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-gray-600">Last Updated</span>
-                <span className="font-semibold">
-                  {new Date(sale.updatedAt).toLocaleDateString()}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Product Statistics */}
-          <div className={`rounded-lg shadow-sm border p-6 ${isDarkMode ? "bg-gray-800/50 border-gray-700" : "bg-white/50 border-gray-200"}`}>
-            <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-              <Layers className="w-5 h-5" />
-              Product Statistics
-            </h3>
-            <div className="space-y-3">
-              {(() => {
-                const productTypes = sale.SalesItems.reduce((acc, item) => {
-                  const type = item.Products?.productType || "Unknown";
-                  acc[type] = (acc[type] || 0) + item.quantity;
-                  return acc;
-                }, {} as Record<string, number>);
-
-                return Object.entries(productTypes).map(([type, count]) => (
-                  <div key={type} className="flex justify-between items-center">
-                    <span className="text-gray-600">{type} Products</span>
-                    <span className="font-semibold">{count}</span>
-                  </div>
-                ));
-              })()}
-              <div className="flex justify-between items-center pt-2 border-t">
-                <span className="text-gray-600">Serialized Items</span>
-                <span className="font-semibold">
-                  {sale.SalesItems.filter(item => 
-                    item.salesItemSerials && item.salesItemSerials.length > 0
-                  ).length}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Quick Actions */}
-          <div className={`rounded-lg shadow-sm border p-6 ${isDarkMode ? "bg-gray-800/50 border-gray-700" : "bg-white/50 border-gray-200"}`}>
-            <h3 className="text-lg font-bold mb-4">Quick Actions</h3>
-            <div className="space-y-2">
-              <button
-                onClick={handlePrint}
-                className={`w-full text-left p-3 border rounded-lg hover:bg-gray-50 hover:text-black transition-colors flex items-center gap-2 ${isDarkMode ? "bg-gray-700/50 border-gray-600" : "bg-white/50 border-gray-200"}`}
-              >
-                <Printer className="w-4 h-4" />
-                <div>
-                  <div className="font-medium">Print Invoice</div>
-                  <div className="text-sm text-gray-500">
-                    Generate printable invoice
-                  </div>
+              {sale.paymentMethod ? (
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--text-muted)]">Method</span>
+                  <span className="font-semibold capitalize">{sale.paymentMethod}</span>
                 </div>
-              </button>
-              <button 
-                onClick={() => router.push(`/sale/${saleId}/return`)}
-                className={`w-full text-left p-3 border rounded-lg hover:bg-gray-50 hover:text-black transition-colors flex items-center gap-2 ${isDarkMode ? "bg-gray-700/50 border-gray-600" : "bg-white/50 border-gray-200"}`}
-              >
-                <RefreshCw className="w-4 h-4" />
-                <div>
-                  <div className="font-medium">Create Return</div>
-                  <div className="text-sm text-gray-500">
-                    Return items from this sale
-                  </div>
-                </div>
-              </button>
-              <button className={`w-full text-left p-3 border rounded-lg hover:bg-gray-50 hover:text-black transition-colors flex items-center gap-2 ${isDarkMode ? "bg-gray-700/50 border-gray-600" : "bg-white/50 border-gray-200"}`}>
-                <Download className="w-4 h-4" />
-                <div>
-                  <div className="font-medium">Download PDF</div>
-                  <div className="text-sm text-gray-500">
-                    Download as PDF file
-                  </div>
-                </div>
-              </button>
+              ) : null}
+              <div className="border-t border-[var(--border)] pt-3">
+                <p className="mb-1 text-xs text-[var(--text-muted)]">Notes</p>
+                <p className="whitespace-pre-wrap text-sm">
+                  {sale.note || "No notes"}
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -821,23 +640,21 @@ const SingleSalePage = () => {
       {/* Enhanced Edit Sale Modal */}
       {showEditModal && sale && (
         <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className={`rounded-lg border max-w-5xl w-full max-h-[90vh] overflow-y-auto ${
-            isDarkMode ? "bg-gray-900 border-gray-700" : "bg-white border-gray-200"
-          }`}>
+          <div className="rounded-lg border max-w-5xl w-full max-h-[90vh] overflow-y-auto bg-[var(--surface)] border-[var(--border)]">
             <div className="p-6">
               <div className="flex items-center justify-between mb-6">
                 <div>
-                  <h2 className="text-2xl font-bold flex items-center gap-2">
+                  <h2 className="text-xl font-semibold tracking-tight flex items-center gap-2 text-[var(--text)]">
                     <FileEdit className="w-6 h-6" />
                     Edit Sale #{sale.saleNo}
                   </h2>
-                  <p className="text-sm text-gray-500 mt-1">
+                  <p className="text-sm text-[var(--text-muted)] mt-1">
                     Created: {new Date(sale.createdAt).toLocaleString()}
                   </p>
                 </div>
                 <button
                   onClick={() => setShowEditModal(false)}
-                  className="p-2 hover:bg-gray-100 rounded-lg"
+                  className="p-2 hover:bg-[var(--bg-muted)] rounded-lg"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -860,18 +677,14 @@ const SingleSalePage = () => {
                         onClick={() =>
                           setShowCustomerDropdown(!showCustomerDropdown)
                         }
-                        className={`flex items-center justify-between w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                          isDarkMode ? "border-gray-700" : "border-gray-200"
-                        }`}
+                        className={`flex items-center justify-between w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] border-[var(--border)]`}
                       >
                         <span>{getCustomerDisplayText()}</span>
                         <ChevronDown className="w-4 h-4" />
                       </button>
                       {showCustomerDropdown && (
                         <ul
-                          className={`absolute z-10 w-full mt-1 border rounded-lg shadow-lg max-h-60 overflow-y-auto ${
-                            isDarkMode ? "bg-gray-900" : "bg-white"
-                          }`}
+                          className={`absolute z-10 w-full mt-1 border rounded-lg shadow-lg max-h-60 overflow-y-auto bg-[var(--surface)]`}
                         >
                           {customers.map((customer) => (
                             <li key={customer.id}>
@@ -901,9 +714,7 @@ const SingleSalePage = () => {
                           type="text"
                           value={editForm.customerPhone}
                           disabled
-                          className={`w-full px-3 py-2 border rounded-lg bg-gray-50 ${
-                            isDarkMode ? "border-gray-700" : "border-gray-200"
-                          }`}
+                          className={`w-full px-3 py-2 border rounded-lg bg-gray-50 border-[var(--border)]`}
                         />
                       </div>
                       <div>
@@ -915,9 +726,7 @@ const SingleSalePage = () => {
                           type="email"
                           value={editForm.customerEmail}
                           disabled
-                          className={`w-full px-3 py-2 border rounded-lg bg-gray-50 ${
-                            isDarkMode ? "border-gray-700" : "border-gray-200"
-                          }`}
+                          className={`w-full px-3 py-2 border rounded-lg bg-gray-50 border-[var(--border)]`}
                         />
                       </div>
                     </div>
@@ -931,9 +740,7 @@ const SingleSalePage = () => {
                         value={editForm.customerAddress}
                         disabled
                         rows={2}
-                        className={`w-full px-3 py-2 border rounded-lg bg-gray-50 ${
-                          isDarkMode ? "border-gray-700" : "border-gray-200"
-                        }`}
+                        className={`w-full px-3 py-2 border rounded-lg bg-gray-50 border-[var(--border)]`}
                       />
                     </div>
                   </div>
@@ -954,15 +761,13 @@ const SingleSalePage = () => {
                           onClick={() =>
                             setShowPaymentDropdown(!showPaymentDropdown)
                           }
-                          className={`flex items-center justify-between w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                            isDarkMode ? "border-gray-700" : "border-gray-200"
-                          }`}
+                          className={`flex items-center justify-between w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] border-[var(--border)]`}
                         >
                           <span>{getPaymentDisplayText()}</span>
                           <ChevronDown className="w-4 h-4" />
                         </button>
                         {showPaymentDropdown && (
-                          <ul className="absolute z-10 w-full mt-1 border border-gray-300 rounded-lg shadow-lg">
+                          <ul className="absolute z-10 w-full mt-1 border border-[var(--border)] rounded-lg shadow-lg">
                             <li>
                               <button
                                 type="button"
@@ -1036,15 +841,13 @@ const SingleSalePage = () => {
                           onClick={() =>
                             setShowStatusDropdown(!showStatusDropdown)
                           }
-                          className={`flex items-center justify-between w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                            isDarkMode ? "border-gray-700" : "border-gray-200"
-                          }`}
+                          className={`flex items-center justify-between w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] border-[var(--border)]`}
                         >
                           <span>{getStatusDisplayText()}</span>
                           <ChevronDown className="w-4 h-4" />
                         </button>
                         {showStatusDropdown && (
-                          <ul className="absolute z-10 w-full mt-1 border border-gray-300 rounded-lg shadow-lg">
+                          <ul className="absolute z-10 w-full mt-1 border border-[var(--border)] rounded-lg shadow-lg">
                             <li>
                               <button
                                 type="button"
@@ -1117,9 +920,7 @@ const SingleSalePage = () => {
                         onChange={(e) =>
                           setEditForm({ ...editForm, dueDate: e.target.value })
                         }
-                        className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                          isDarkMode ? "border-gray-700" : "border-gray-200"
-                        }`}
+                        className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] border-[var(--border)]`}
                       />
                     </div>
 
@@ -1135,9 +936,7 @@ const SingleSalePage = () => {
                         }
                         rows={3}
                         placeholder="Add any notes about this sale..."
-                        className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                          isDarkMode ? "border-gray-700" : "border-gray-200"
-                        }`}
+                        className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] border-[var(--border)]`}
                       />
                     </div>
                   </div>
@@ -1168,7 +967,7 @@ const SingleSalePage = () => {
                               <td className="px-3 py-2">
                                 <div>
                                   <div className="font-medium">{item.productName}</div>
-                                  <div className="text-xs text-gray-500">{item.productCode}</div>
+                                  <div className="text-xs text-[var(--text-muted)]">{item.productCode}</div>
                                 </div>
                               </td>
                               <td className="px-3 py-2">
@@ -1214,7 +1013,7 @@ const SingleSalePage = () => {
                                     onChange={(e) => updateItemField(item.id, 'discount', parseFloat(e.target.value) || 0)}
                                     className="w-20 px-2 py-1 border rounded text-center"
                                   />
-                                  <span className="ml-2 text-xs text-gray-500">
+                                  <span className="ml-2 text-xs text-[var(--text-muted)]">
                                     ৳
                                   </span>
                                 </div>
@@ -1338,14 +1137,14 @@ const SingleSalePage = () => {
                   <button
                     type="button"
                     onClick={() => setShowEditModal(false)}
-                    className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
+                    className="px-4 py-2 border border-[var(--border)] rounded-lg hover:bg-[var(--bg-muted)]"
                   >
                     Cancel
                   </button>
                   <button
                     onClick={handleSaveEdit}
                     disabled={!editForm.customer_id || editForm.items.length === 0}
-                    className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                    className="px-4 py-2 bg-[var(--accent)] text-white rounded-lg hover:bg-[var(--accent)] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                   >
                     <Save className="w-4 h-4" />
                     Update Sale
@@ -1360,7 +1159,7 @@ const SingleSalePage = () => {
       {/* Delete Confirmation Modal */}
       {showDeleteConfirm && (
         <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className={`rounded-lg border max-w-md w-full ${isDarkMode ? "bg-gray-800 border-gray-700" : "bg-white border-gray-200"}`}>
+          <div className={`rounded-lg border max-w-md w-full bg-[var(--surface)] border-[var(--border)]`}>
             <div className="p-6">
               <div className="flex items-center gap-3 mb-4">
                 <div className="p-2 bg-red-100 rounded-lg">
@@ -1369,7 +1168,7 @@ const SingleSalePage = () => {
                 <h3 className="text-lg font-bold">Delete Sale</h3>
               </div>
 
-              <p className="text-gray-600 mb-6">
+              <p className="text-[var(--text-muted)] mb-6">
                 Are you sure you want to delete sale <strong>{sale.saleNo}</strong>?
                 This action cannot be undone and will remove all associated
                 records including sales items and serial number history.
@@ -1378,7 +1177,7 @@ const SingleSalePage = () => {
               <div className="flex justify-end gap-3">
                 <button
                   onClick={() => setShowDeleteConfirm(false)}
-                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
+                  className="px-4 py-2 border border-[var(--border)] rounded-lg hover:bg-[var(--bg-muted)]"
                 >
                   Cancel
                 </button>
@@ -1393,7 +1192,7 @@ const SingleSalePage = () => {
           </div>
         </div>
       )}
-    </div>
+    </ModulePage>
     </ProviderWrapper>
   );
 };

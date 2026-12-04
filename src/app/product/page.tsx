@@ -44,6 +44,20 @@ import {
 } from "@/state/api";
 import { useRouter } from "next/navigation";
 import ProviderWrapper from "../(components)/ProviderWrapper";
+import {
+  ModulePage,
+  PageHeader,
+  StatTile,
+  DataToolbar,
+  AppTable,
+  EmptyState,
+  LoadingBlock,
+  ErrorBlock,
+  PaginationBar,
+  Badge,
+  Select,
+  Button,
+} from "@/components/ui";
 
 const ProductsPage = () => {
   const router = useRouter();
@@ -52,7 +66,6 @@ const ProductsPage = () => {
     (state) => state.global.isSidebarCollapsed
   );
   const isPOSPanelOpen = useAppSelector((state) => state.global.isPOSPanelOpen);
-  const isDarkMode = useAppSelector((state) => state.global.isDarkMode);
 
   // RTK Query hooks - MOVE THESE FIRST
   const {
@@ -335,7 +348,7 @@ const ProductsPage = () => {
 
   // Calculate content margin based on sidebar and POS panel states
   const getContentMargin = () => {
-    let margin = "ml-0 ";
+    const margin = "ml-0 ";
 
     if (!isSidebarCollapsed) {
       // margin += "md:ml-64 ";
@@ -572,6 +585,18 @@ const ProductsPage = () => {
           productType: s.productType,
           supplier_id: s.supplier_id,
         }));
+      } else {
+        const retailPrice = parseFloat(
+          String(formData.get("retailPrice") || ""),
+        );
+        if (!Number.isFinite(retailPrice) || retailPrice <= 0) {
+          showAlert(
+            "Retail price is required for bulk (non-serialized) products",
+            "error",
+          );
+          return;
+        }
+        productData.retailPrice = retailPrice;
       }
 
       if (editingProduct) {
@@ -708,705 +733,252 @@ const ProductsPage = () => {
 
   if (isLoading) {
     return (
-      <div
-        className={`${getContentMargin()} p-6 min-h-screen flex items-center justify-center`}
-      >
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading products...</p>
-        </div>
-      </div>
+      <ProviderWrapper>
+        <LoadingBlock label="Loading products…" />
+      </ProviderWrapper>
     );
   }
 
   if (error) {
     return (
-      <div
-        className={`${getContentMargin()} p-6 min-h-screen flex items-center justify-center`}
-      >
-        <div className="text-center">
-          <Package className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-red-800 mb-2">
-            Error Loading Products
-          </h3>
-          <p className="text-red-600 mb-4">
-            {"status" in error
+      <ProviderWrapper>
+        <ErrorBlock
+          title="Error loading products"
+          description={
+            "status" in error
               ? `Error: ${error.status}`
-              : "Failed to load products"}
-          </p>
-          <button
-            onClick={() => window.location.reload()}
-            className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg"
-          >
-            Retry
-          </button>
-        </div>
-      </div>
+              : "Failed to load products"
+          }
+          onRetry={() => refetch()}
+        />
+      </ProviderWrapper>
     );
   }
 
   return (
     <ProviderWrapper>
-      <div
-        className={`${getContentMargin()} p-6 min-h-full border rounded-xl shadow-2xl transition-all duration-300 mt-12 ${
-          isDarkMode
-            ? "bg-gray-800/50 border-gray-700"
-            : "bg-white/50 border-gray-200"
-        }`}
-      >
-        {/* Header */}
-        <div className="mb-6">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between">
-            <div>
-              <h1 className="text-2xl font-bold flex items-center gap-2">
-                <Package className="w-6 h-6" />
-                Products
-              </h1>
-              <p className="mt-1">Manage your product inventory</p>
-            </div>
-            {/* <button
-              onClick={handleAddProduct}
-              className="mt-4 md:mt-0 bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              Add Product
-            </button> */}
-          </div>
+      <ModulePage>
+        <PageHeader
+          title="Products"
+          description="Inventory catalog and stock levels"
+          actions={
+            <Button size="sm" onClick={handleAddProduct}>
+              <Plus className="h-4 w-4" />
+              Add product
+            </Button>
+          }
+        />
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <StatTile
+            label="SKUs"
+            value={products.length}
+            icon={<Package className="h-5 w-5" />}
+          />
+          <StatTile
+            label="Low stock"
+            value={products.filter((p) => p.quantity < 10).length}
+            hint="Qty under 10"
+            icon={<Warehouse className="h-5 w-5" />}
+          />
         </div>
 
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6">
-          {/* Total Products Card */}
-          <div
-            className={`rounded-lg p-4 shadow-sm border transition-all duration-300 hover:shadow-md ${
-              isDarkMode
-                ? "bg-blue-900/30 border-blue-800 text-white"
-                : "bg-blue-50 border-blue-200 text-blue-900"
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium">Total Products</p>
-                <p className="text-2xl font-bold mt-2">{products.length}</p>
-              </div>
-              <div
-                className={`p-3 rounded-lg ${
-                  isDarkMode ? "bg-blue-800/50" : "bg-blue-100"
-                }`}
+        <DataToolbar
+          search={searchTerm}
+          onSearchChange={(v) => {
+            setSearchTerm(v);
+            setCurrentPage(1);
+          }}
+          searchPlaceholder="Search name, code, specification, or serial…"
+          filters={
+            <>
+              <Select
+                value={selectedCategory}
+                onChange={(e) => {
+                  setSelectedCategory(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="w-44"
               >
-                <Package
-                  className={`w-6 h-6 ${
-                    isDarkMode ? "text-blue-300" : "text-blue-600"
-                  }`}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Low Stock Card */}
-          <div
-            className={`rounded-lg p-4 shadow-sm border transition-all duration-300 hover:shadow-md ${
-              isDarkMode
-                ? "bg-orange-900/30 border-orange-800 text-white"
-                : "bg-orange-50 border-orange-200 text-orange-900"
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium">Low Stock</p>
-                <p className="text-2xl font-bold mt-2">
-                  {products.filter((p) => p.quantity < 10).length}
-                </p>
-              </div>
-              <div
-                className={`p-3 rounded-lg ${
-                  isDarkMode ? "bg-orange-800/50" : "bg-orange-100"
-                }`}
-              >
-                <Warehouse
-                  className={`w-6 h-6 ${
-                    isDarkMode ? "text-orange-300" : "text-orange-600"
-                  }`}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* New Products Card */}
-          <div
-            className={`rounded-lg p-4 shadow-sm border transition-all duration-300 hover:shadow-md ${
-              isDarkMode
-                ? "bg-green-900/30 border-green-800 text-white"
-                : "bg-green-50 border-green-200 text-green-900"
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium">New Products</p>
-                <p className="text-2xl font-bold mt-2">
-                  {
-                    products.filter(
-                      (p) =>
-                        p.useIndividualSerials &&
-                        p.productSerials?.some((ps) => ps.productType === "New")
-                    ).length
-                  }
-                </p>
-              </div>
-              <div
-                className={`p-3 rounded-lg ${
-                  isDarkMode ? "bg-green-800/50" : "bg-green-100"
-                }`}
-              >
-                <Package
-                  className={`w-6 h-6 ${
-                    isDarkMode ? "text-green-300" : "text-green-600"
-                  }`}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Pre-Owned Card */}
-          <div
-            className={`rounded-lg p-4 shadow-sm border transition-all duration-300 hover:shadow-md ${
-              isDarkMode
-                ? "bg-yellow-900/30 border-yellow-800 text-white"
-                : "bg-yellow-50 border-yellow-200 text-yellow-900"
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium">Pre-Owned</p>
-                <p className="text-2xl font-bold mt-2">
-                  {
-                    products.filter(
-                      (p) =>
-                        p.useIndividualSerials &&
-                        p.productSerials?.some(
-                          (ps) => ps.productType === "PreOwned"
-                        )
-                    ).length
-                  }
-                </p>
-              </div>
-              <div
-                className={`p-3 rounded-lg ${
-                  isDarkMode ? "bg-yellow-800/50" : "bg-yellow-100"
-                }`}
-              >
-                <Package
-                  className={`w-6 h-6 ${
-                    isDarkMode ? "text-yellow-300" : "text-yellow-600"
-                  }`}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Categories Card */}
-          <div
-            className={`rounded-lg p-4 shadow-sm border transition-all duration-300 hover:shadow-md ${
-              isDarkMode
-                ? "bg-purple-900/30 border-purple-800 text-white"
-                : "bg-purple-50 border-purple-200 text-purple-900"
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium">Categories</p>
-                <p className="text-2xl font-bold mt-2">
-                  {
-                    Array.from(new Set(products.map((p) => p.Categories?.name)))
-                      .length
-                  }
-                </p>
-              </div>
-              <div
-                className={`p-3 rounded-lg ${
-                  isDarkMode ? "bg-purple-800/50" : "bg-purple-100"
-                }`}
-              >
-                <Tag
-                  className={`w-6 h-6 ${
-                    isDarkMode ? "text-purple-300" : "text-purple-600"
-                  }`}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Filters and Search */}
-        <div
-          className={`rounded-lg shadow-sm mb-6 border ${
-            isDarkMode
-              ? "bg-gray-800/50 border-gray-700"
-              : "bg-white/50 border-gray-200"
-          }`}
-        >
-          <div className="p-4">
-            <div className="flex flex-col md:flex-row gap-4">
-              {/* Search */}
-              <div className="flex-1">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" />
-                  <input
-                    type="text"
-                    placeholder="Search products by name, code, specification, or serial..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className={`w-full pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                      isDarkMode
-                        ? "bg-gray-800/50 border-gray-700"
-                        : "bg-white/50 border-gray-200"
-                    }`}
-                  />
-                </div>
-              </div>
-
-              {/* Category Filter */}
-              <div className="relative" ref={categoryDropdownRef}>
-                <button
-                  onClick={() => setShowCategoryDropdown(!showCategoryDropdown)}
-                  className={`flex items-center justify-between w-full md:w-60 px-4 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                    isDarkMode
-                      ? "bg-gray-800/50 border-gray-700"
-                      : "bg-white/50 border-gray-200"
-                  }`}
-                >
-                  <span>{getCategoryDisplayText()}</span>
-                  <ChevronDown className="w-4 h-4 text-gray-400" />
-                </button>
-
-                {showCategoryDropdown && (
-                  <ul
-                    className={`absolute z-10 w-full md:w-48 mt-1 border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto ${
-                      isDarkMode
-                        ? "bg-gray-800/90 border-gray-700"
-                        : "bg-white/80 border-gray-200"
-                    }`}
-                  >
-                    <li>
-                      <button
-                        onClick={() => {
-                          setSelectedCategory("all");
-                          setShowCategoryDropdown(false);
-                        }}
-                        className={`w-full text-left px-4 py-2 cursor-pointer ${
-                          selectedCategory === "all"
-                            ? "bg-blue-50 text-blue-600"
-                            : ""
-                        } ${
-                          isDarkMode
-                            ? "hover:bg-gray-100 hover:text-black"
-                            : "hover:bg-gray-100 hover:text-black"
-                        }`}
-                      >
-                        All Categories
-                      </button>
-                    </li>
-                    {categories.map((category) => (
-                      <li key={category.id}>
-                        <button
-                          onClick={() => {
-                            setSelectedCategory(category.name);
-                            setShowCategoryDropdown(false);
-                          }}
-                          className={`w-full text-left px-4 py-2 hover:bg-gray-100 hover:text-black cursor-pointer ${
-                            selectedCategory === category.name
-                              ? "bg-blue-50 text-blue-600"
-                              : ""
-                          }`}
-                        >
-                          {category.name}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              {/* Product Type Filter */}
-              <div className="relative" ref={productTypeFilterDropdownRef}>
-                <button
-                  onClick={() =>
-                    setShowProductTypeDropdown(!showProductTypeDropdown)
-                  }
-                  className={`flex items-center justify-between w-full md:w-48 px-4 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                    isDarkMode
-                      ? "bg-gray-800/50 border-gray-700"
-                      : "bg-white/50 border-gray-200"
-                  }`}
-                >
-                  <span>{getProductTypeDisplayText()}</span>
-                  <ChevronDown className="w-4 h-4 text-gray-400" />
-                </button>
-
-                {showProductTypeDropdown && (
-                  <ul
-                    className={`absolute z-10 w-full md:w-48 mt-1 border border-gray-300 rounded-lg shadow-lg ${
-                      isDarkMode
-                        ? "bg-gray-800/90"
-                        : "bg-white/80 border-gray-200"
-                    }`}
-                  >
-                    <li>
-                      <button
-                        onClick={() => {
-                          setProductTypeFilter("all");
-                          setShowProductTypeDropdown(false);
-                        }}
-                        className={`w-full text-left px-4 py-2 cursor-pointer ${
-                          productTypeFilter === "all"
-                            ? "bg-blue-50 text-blue-600"
-                            : ""
-                        } ${
-                          isDarkMode
-                            ? "hover:bg-gray-100 hover:text-black"
-                            : "hover:bg-gray-100 hover:text-black"
-                        }`}
-                      >
-                        All Types
-                      </button>
-                    </li>
-                    <li>
-                      <button
-                        onClick={() => {
-                          setProductTypeFilter("New");
-                          setShowProductTypeDropdown(false);
-                        }}
-                        className={`w-full text-left px-4 py-2 hover:bg-white hover:text-black cursor-pointer ${
-                          productTypeFilter === "New"
-                            ? "bg-blue-50 text-blue-600"
-                            : ""
-                        }`}
-                      >
-                        New Products
-                      </button>
-                    </li>
-                    <li>
-                      <button
-                        onClick={() => {
-                          setProductTypeFilter("PreOwned");
-                          setShowProductTypeDropdown(false);
-                        }}
-                        className={`w-full text-left px-4 py-2 hover:bg-white hover:text-black cursor-pointer ${
-                          productTypeFilter === "PreOwned"
-                            ? "bg-blue-50 text-blue-600"
-                            : ""
-                        }`}
-                      >
-                        Pre-Owned Products
-                      </button>
-                    </li>
-                  </ul>
-                )}
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex gap-2">
-                <button
-                  className={`px-4 py-2 border rounded-lg flex items-center gap-2 cursor-none ${
-                    isDarkMode
-                      ? "bg-gray-800/50 border-gray-700"
-                      : "bg-white/50 border-gray-200"
-                  }`}
-                >
-                  <Filter className="w-4 h-4" />
-                  Filter
-                </button>
-                <button
-                  className={`px-4 py-2 border rounded-lg flex items-center gap-2 cursor-none ${
-                    isDarkMode
-                      ? "bg-gray-800/50 border-gray-700"
-                      : "bg-white/50 border-gray-200"
-                  }`}
-                >
-                  <Download className="w-4 h-4" />
-                  Export
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Products Table */}
-        <div
-          className={`rounded-lg shadow-sm border overflow-hidden ${
-            isDarkMode
-              ? "bg-gray-800/50 border-gray-700"
-              : "bg-white/50 border-gray-200"
-          }`}
-        >
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead
-                className={`border-b ${
-                  isDarkMode ? "border-gray-600" : "border-gray-200"
-                }`}
-              >
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                    No
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                    Name
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium uppercase tracking-wider">
-                    Category
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium uppercase tracking-wider">
-                    Serial Tracking
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium uppercase tracking-wider">
-                    Quantity
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium uppercase tracking-wider">
-                    Price Range
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody
-                className={`divide-y ${
-                  isDarkMode ? "divide-gray-700" : "divide-gray-200"
-                }`}
-              >
-                {currentProducts.map((product) => (
-                  <tr
-                    key={product.id}
-                    className="dark:hover:bg-gray-50 hover:bg-gray-300"
-                  >
-                    {/* Product ID */}
-                    <td className="px-6 py-4 whitespace-nowrap text-left">
-                      <span className="inline-flex text-xs font-medium text-blue-500">
-                        #{product.productCode || product.id}
-                      </span>
-                    </td>
-                    {/* Product Name - Clickable */}
-                    <td
-                      className="px-6 py-4 whitespace-nowrap cursor-pointer"
-                      onClick={() => router.push(`/product/${product.id}`)}
-                    >
-                      <div className="group">
-                        <div className="text-sm font-medium group-hover:text-blue-600 transition-colors">
-                          {product.name}
-                        </div>
-                        {product.specification && (
-                          <div className="text-xs mt-1 text-gray-600">
-                            {product.specification}
-                          </div>
-                        )}
-                      </div>
-                    </td>
-                    {/* Product Category */}
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <span className="inline-flex px-2.5 py-2 rounded-lg text-xs font-medium bg-blue-100 text-blue-800">
-                        {product.Categories?.name || "Uncategorized"}
-                      </span>
-                    </td>
-                    {/* Serial Tracking */}
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <span
-                        className={`inline-flex px-2.5 py-2 rounded-lg text-xs font-medium ${
-                          product.useIndividualSerials
-                            ? "bg-purple-100 text-purple-800"
-                            : "bg-gray-100 text-gray-800"
-                        }`}
-                      >
-                        {product.useIndividualSerials ? "Serialized" : "Bulk"}
-                      </span>
-                    </td>
-                    {/* Product Quantity */}
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <div className="flex flex-col items-center gap-2">
-                        <span
-                          className={`text-sm font-medium p-2 ${
-                            product.quantity < 10 ? "text-red-500" : ""
-                          }`}
-                        >
-                          {product.quantity}
-                        </span>
-                      </div>
-                    </td>
-                    {/* Product Price Range */}
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <div className="flex flex-col items-center gap-1">
-                        <span className="font-medium">
-                          {getPriceRange(product)}
-                        </span>
-                        {product.useIndividualSerials &&
-                          product.productSerials && (
-                            <span className="text-xs text-gray-500">
-                              {product.productSerials.length} serials
-                            </span>
-                          )}
-                      </div>
-                    </td>
-                    {/* Product Status */}
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      {product.status === "Active" ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                          <CheckCircle className="w-3 h-3" />
-                          Active
-                        </span>
-                      ) : product.status === "Unavailable" ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                          <XCircle className="w-3 h-3" />
-                          Unavailable
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
-                          <XCircle className="w-3 h-3" />
-                          Discontinued
-                        </span>
-                      )}
-                    </td>
-                    {/* Product Actions */}
-                    <td className="px-6 py-4 whitespace-nowrap text-center text-sm font-medium">
-                      <div className="flex flex-col items-center space-y-2">
-                        <div className="flex items-center space-x-2">
-                          {/* View Button */}
-                          <button
-                            onClick={() =>
-                              router.push(`/product/${product.id}`)
-                            }
-                            className="text-green-600 hover:text-green-900 p-1 rounded hover:bg-green-50 transition-colors"
-                            title="View Details"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
-
-                          <button
-                            onClick={() => handleEditProduct(product)}
-                            className="text-blue-600 hover:text-blue-900 p-1 rounded hover:bg-blue-50 transition-colors"
-                            title="Edit Product"
-                          >
-                            <Edit className="w-4 h-4" />
-                          </button>
-
-                          <button
-                            onClick={() =>
-                              handleDeleteProduct(product.id, product.name)
-                            }
-                            className="text-red-600 hover:text-red-900 p-1 rounded hover:bg-red-50 transition-colors"
-                            title="Mark as Unavailable"
-                            disabled={product.status === "Unavailable"}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                        {product.status === "Unavailable" && (
-                          <span className="text-xs text-red-500 italic">
-                            Marked as unavailable
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
+                <option value="all">All categories</option>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.name}>
+                    {category.name}
+                  </option>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </Select>
+              <Select
+                value={productTypeFilter}
+                onChange={(e) => {
+                  setProductTypeFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="w-40"
+              >
+                <option value="all">All types</option>
+                <option value="New">New</option>
+                <option value="PreOwned">Pre-Owned</option>
+              </Select>
+            </>
+          }
+        />
 
-          {/* Empty State */}
-          {currentProducts.length === 0 && (
-            <div className="text-center py-12">
-              <Package className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-              <h3 className="text-lg font-medium text-gray-900 mb-2">
-                No products found
-              </h3>
-              <p className="text-gray-500 mb-4">
-                {searchTerm ||
+        <AppTable<Product>
+          rows={currentProducts}
+          getKey={(p) => p.id}
+          onRowClick={(p) => router.push(`/product/${p.id}`)}
+          empty={
+            <EmptyState
+              icon={<Package className="h-10 w-10" />}
+              title="No products found"
+              description={
+                searchTerm ||
                 selectedCategory !== "all" ||
                 productTypeFilter !== "all"
-                  ? "Try adjusting your search or filters"
-                  : "Get started by adding your first product"}
-              </p>
-              {!searchTerm &&
-                selectedCategory === "all" &&
-                productTypeFilter === "all" && (
+                  ? "Try adjusting search or filters"
+                  : "No products recorded yet"
+              }
+            />
+          }
+          columns={[
+            {
+              key: "code",
+              header: "Product",
+              render: (product) => (
+                <div>
+                  <div className="font-medium text-[var(--text)]">
+                    {product.name}
+                  </div>
+                  <div className="font-mono text-xs text-[var(--accent)]">
+                    #{product.productCode || product.id}
+                  </div>
+                  {product.specification ? (
+                    <div className="text-xs text-[var(--text-muted)]">
+                      {product.specification}
+                    </div>
+                  ) : null}
+                </div>
+              ),
+            },
+            {
+              key: "category",
+              header: "Category",
+              render: (product) => (
+                <Badge tone="accent">
+                  {product.Categories?.name || "Uncategorized"}
+                </Badge>
+              ),
+            },
+            {
+              key: "serial",
+              header: "Tracking",
+              hideOnMobile: true,
+              render: (product) => (
+                <Badge tone={product.useIndividualSerials ? "info" : "neutral"}>
+                  {product.useIndividualSerials ? "Serialized" : "Bulk"}
+                </Badge>
+              ),
+            },
+            {
+              key: "qty",
+              header: "Qty",
+              render: (product) => (
+                <span
+                  className={
+                    product.quantity < 10
+                      ? "tabular-nums text-[var(--danger)]"
+                      : "tabular-nums"
+                  }
+                >
+                  {product.quantity}
+                </span>
+              ),
+            },
+            {
+              key: "price",
+              header: "Price",
+              hideOnMobile: true,
+              render: (product) => (
+                <div>
+                  <div className="tabular-nums">{getPriceRange(product)}</div>
+                  {product.useIndividualSerials && product.productSerials ? (
+                    <div className="text-xs text-[var(--text-muted)]">
+                      {product.productSerials.length} serials
+                    </div>
+                  ) : null}
+                </div>
+              ),
+            },
+            {
+              key: "status",
+              header: "Status",
+              render: (product) => {
+                if (product.status === "Active") {
+                  return <Badge tone="success">Active</Badge>;
+                }
+                if (product.status === "Unavailable") {
+                  return <Badge tone="danger">Unavailable</Badge>;
+                }
+                return <Badge tone="neutral">Discontinued</Badge>;
+              },
+            },
+            {
+              key: "actions",
+              header: "Actions",
+              hideOnMobile: true,
+              render: (product) => (
+                <div
+                  className="flex items-center gap-1"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <button
-                    onClick={handleAddProduct}
-                    className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 mx-auto"
+                    type="button"
+                    onClick={() => router.push(`/product/${product.id}`)}
+                    className="rounded p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--accent)] cursor-pointer"
+                    title="View"
                   >
-                    <Plus className="w-4 h-4" />
-                    Add Product
+                    <Eye className="h-4 w-4" />
                   </button>
-                )}
-            </div>
-          )}
+                  <button
+                    type="button"
+                    onClick={() => handleEditProduct(product)}
+                    className="rounded p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--accent)] cursor-pointer"
+                    title="Edit"
+                  >
+                    <Edit className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleDeleteProduct(product.id, product.name)
+                    }
+                    disabled={product.status === "Unavailable"}
+                    className="rounded p-1.5 text-[var(--text-muted)] hover:bg-[var(--danger-muted)] hover:text-[var(--danger)] cursor-pointer disabled:opacity-40"
+                    title="Mark as Unavailable"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ),
+            },
+          ]}
+        />
 
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="px-6 py-4 border-t bg-gray-50">
-              <div className="flex items-center justify-between">
-                <div className="text-sm text-gray-700">
-                  Showing {indexOfFirstItem + 1} to{" "}
-                  {Math.min(indexOfLastItem, filteredProductsForTable.length)}{" "}
-                  of {filteredProductsForTable.length} results
-                </div>
-                <div className="flex gap-1">
-                  <button
-                    onClick={() =>
-                      setCurrentPage((prev) => Math.max(prev - 1, 1))
-                    }
-                    disabled={currentPage === 1}
-                    className="px-3 py-1 border rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    Previous
-                  </button>
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map(
-                    (page) => (
-                      <button
-                        key={page}
-                        onClick={() => setCurrentPage(page)}
-                        className={`px-3 py-1 border rounded-lg ${
-                          currentPage === page
-                            ? "bg-blue-500 text-white border-blue-500"
-                            : "hover:bg-gray-100"
-                        }`}
-                      >
-                        {page}
-                      </button>
-                    )
-                  )}
-                  <button
-                    onClick={() =>
-                      setCurrentPage((prev) => Math.min(prev + 1, totalPages))
-                    }
-                    disabled={currentPage === totalPages}
-                    className="px-3 py-1 border rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    Next
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
+        <PaginationBar
+          page={currentPage}
+          totalPages={totalPages || 1}
+          onPageChange={setCurrentPage}
+        />
 
         {/* Add/Edit Product Modal */}
         {showAddModal && (
           <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center z-50 p-4">
             <div
-              className={`rounded-lg border max-w-4xl w-full max-h-[90vh] overflow-y-auto ${
-                isDarkMode
-                  ? "bg-gray-800 border-gray-700"
-                  : "bg-white border-gray-200"
-              }`}
+              className="rounded-lg border max-w-4xl w-full max-h-[90vh] overflow-y-auto bg-[var(--surface)] border-[var(--border)]"
             >
               <div className="p-6">
                 <h2
-                  className={`text-xl font-bold mb-4 ${
-                    isDarkMode ? "text-white" : "text-gray-900"
-                  }`}
+                  className="text-xl font-bold mb-4 text-[var(--text)]"
                 >
                   {editingProduct ? "Edit Product" : "Add New Product"}
                 </h2>
@@ -1420,9 +992,7 @@ const ProductsPage = () => {
                     {/* Product Name with Search/Select */}
                     <div>
                       <label
-                        className={`block text-sm font-medium mb-1 ${
-                          isDarkMode ? "text-gray-300" : "text-gray-700"
-                        }`}
+                        className="block text-sm font-medium mb-1 text-[var(--text-muted)]"
                       >
                         Product Name *
                       </label>
@@ -1433,18 +1003,14 @@ const ProductsPage = () => {
                           required
                           value={productSearchTerm}
                           onChange={(e) => setProductSearchTerm(e.target.value)}
-                          className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                            isDarkMode
-                              ? "bg-gray-700 border-gray-600 text-white"
-                              : "bg-white border-gray-300 text-gray-900"
-                          }`}
+                          className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
                           placeholder="Search or type product name..."
                         />
                         {productSearchTerm && (
                           <button
                             type="button"
                             onClick={() => setProductSearchTerm("")}
-                            className="absolute right-2 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                            className="absolute right-2 top-1/2 transform -translate-y-1/2 text-[var(--text-subtle)] hover:text-[var(--text-muted)]"
                           >
                             <X className="w-4 h-4" />
                           </button>
@@ -1454,11 +1020,7 @@ const ProductsPage = () => {
                         filteredProductsForModal.length > 0 &&
                         productSearchTerm && (
                           <div
-                            className={`absolute z-10 w-full mt-1 border rounded-lg shadow-lg max-h-60 overflow-y-auto ${
-                              isDarkMode
-                                ? "bg-gray-800 border-gray-700"
-                                : "bg-white border-gray-200"
-                            }`}
+                            className="absolute z-10 w-full mt-1 border rounded-lg shadow-lg max-h-60 overflow-y-auto bg-[var(--surface)] border-[var(--border)]"
                           >
                             {filteredProductsForModal.map((prod) => (
                               <button
@@ -1468,11 +1030,7 @@ const ProductsPage = () => {
                                   setProductSearchTerm(prod.name);
                                   setFilteredProductsForModal([]);
                                 }}
-                                className={`w-full text-left px-3 py-2 ${
-                                  isDarkMode
-                                    ? "hover:bg-gray-700 text-white"
-                                    : "hover:bg-gray-100 text-gray-900"
-                                }`}
+                                className="w-full text-left px-3 py-2 hover:bg-[var(--bg-muted)] text-[var(--text)]"
                               >
                                 {prod.name}
                               </button>
@@ -1486,9 +1044,7 @@ const ProductsPage = () => {
                       {/* Category with Add New option */}
                       <div className="relative" ref={modalCategoryDropdownRef}>
                         <label
-                          className={`block text-sm font-medium mb-1 ${
-                            isDarkMode ? "text-gray-300" : "text-gray-700"
-                          }`}
+                          className="block text-sm font-medium mb-1 text-[var(--text-muted)]"
                         >
                           Category *
                         </label>
@@ -1499,11 +1055,7 @@ const ProductsPage = () => {
                               !showModalCategoryDropdown
                             )
                           }
-                          className={`flex items-center justify-between w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                            isDarkMode
-                              ? "bg-gray-700 border-gray-600 text-white"
-                              : "bg-white border-gray-300 text-gray-900"
-                          }`}
+                          className="flex items-center justify-between w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
                         >
                           <span>
                             {selectedCategoryName || "Select Category *"}
@@ -1513,11 +1065,7 @@ const ProductsPage = () => {
 
                         {showModalCategoryDropdown && (
                           <div
-                            className={`absolute z-10 w-full mt-1 border rounded-lg shadow-lg max-h-60 overflow-y-auto ${
-                              isDarkMode
-                                ? "bg-gray-800 border-gray-700"
-                                : "bg-white border-gray-200"
-                            }`}
+                            className="absolute z-10 w-full mt-1 border rounded-lg shadow-lg max-h-60 overflow-y-auto bg-[var(--surface)] border-[var(--border)]"
                           >
                             {!showNewCategoryInput ? (
                               <>
@@ -1530,23 +1078,19 @@ const ProductsPage = () => {
                                         setSelectedCategoryId(category.id);
                                         setShowModalCategoryDropdown(false);
                                       }}
-                                      className={`w-full text-left px-3 py-2 ${
-                                        isDarkMode
-                                          ? "hover:bg-gray-700 text-white"
-                                          : "hover:bg-gray-100 text-gray-900"
-                                      }`}
+                                      className="w-full text-left px-3 py-2 hover:bg-[var(--bg-muted)] text-[var(--text)]"
                                     >
                                       {category.name}
                                     </button>
                                   </div>
                                 ))}
-                                <div className="border-t border-gray-200 dark:border-gray-700">
+                                <div className="border-t border-[var(--border)] border-[var(--border)]">
                                   <button
                                     type="button"
                                     onClick={() =>
                                       setShowNewCategoryInput(true)
                                     }
-                                    className="w-full text-left px-3 py-2 text-blue-500 hover:bg-blue-50 dark:hover:bg-gray-700 flex items-center gap-2"
+                                    className="w-full text-left px-3 py-2 text-[var(--accent)] hover:bg-[var(--accent-muted)] flex items-center gap-2"
                                   >
                                     <PlusIcon className="w-4 h-4" />
                                     Add New Category
@@ -1563,17 +1107,13 @@ const ProductsPage = () => {
                                       setNewCategoryName(e.target.value)
                                     }
                                     placeholder="Enter new category name *"
-                                    className={`flex-1 px-3 py-1 border rounded text-sm ${
-                                      isDarkMode
-                                        ? "bg-gray-700 border-gray-600 text-white"
-                                        : "bg-white border-gray-300"
-                                    }`}
+                                    className="flex-1 px-3 py-1 border rounded text-sm bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
                                     autoFocus
                                   />
                                   <button
                                     type="button"
                                     onClick={handleAddNewCategory}
-                                    className="px-3 py-1 bg-blue-500 text-white rounded text-sm hover:bg-blue-600"
+                                    className="px-3 py-1 bg-[var(--accent)] text-[var(--accent-fg)] rounded text-sm hover:bg-[var(--accent)]"
                                   >
                                     Add
                                   </button>
@@ -1584,7 +1124,7 @@ const ProductsPage = () => {
                                     setShowNewCategoryInput(false);
                                     setNewCategoryName("");
                                   }}
-                                  className="text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400"
+                                  className="text-sm text-[var(--text-muted)] hover:text-[var(--text)] text-[var(--text-subtle)]"
                                 >
                                   Cancel
                                 </button>
@@ -1597,9 +1137,7 @@ const ProductsPage = () => {
                       {/* Quantity */}
                       <div>
                         <label
-                          className={`block text-sm font-medium mb-1 ${
-                            isDarkMode ? "text-gray-300" : "text-gray-700"
-                          }`}
+                          className="block text-sm font-medium mb-1 text-[var(--text-muted)]"
                         >
                           Quantity *
                         </label>
@@ -1608,11 +1146,7 @@ const ProductsPage = () => {
                           name="quantity"
                           required
                           min="1"
-                          className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                            isDarkMode
-                              ? "bg-gray-700 border-gray-600 text-white"
-                              : "bg-white border-gray-300 text-gray-900"
-                          }`}
+                          className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
                           defaultValue={editingProduct?.quantity || 1}
                           onChange={(e) => {
                             const qty = parseInt(e.target.value) || 1;
@@ -1641,6 +1175,26 @@ const ProductsPage = () => {
                           }}
                         />
                       </div>
+
+                      {!useIndividualSerials && (
+                        <div>
+                          <label
+                            className="block text-sm font-medium mb-1 text-[var(--text-muted)]"
+                          >
+                            Retail Price (৳) *
+                          </label>
+                          <input
+                            type="number"
+                            name="retailPrice"
+                            required
+                            min="1"
+                            step="1"
+                            className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
+                            defaultValue={editingProduct?.retailPrice || ""}
+                            placeholder="Default POS sell price"
+                          />
+                        </div>
+                      )}
                     </div>
 
                     {/* Individual Serial Toggle */}
@@ -1691,9 +1245,7 @@ const ProductsPage = () => {
                         className="w-4 h-4"
                       />
                       <label
-                        className={`text-sm ${
-                          isDarkMode ? "text-gray-300" : "text-gray-700"
-                        }`}
+                        className="text-sm text-[var(--text-muted)]"
                       >
                         Track individual serial numbers
                       </label>
@@ -1702,15 +1254,11 @@ const ProductsPage = () => {
                     {/* Individual Serial Numbers Section */}
                     {useIndividualSerials && (
                       <div
-                        className={`mt-2 p-4 border rounded-lg ${
-                          isDarkMode ? "border-gray-700" : "border-gray-200"
-                        }`}
+                        className="mt-2 p-4 border rounded-lg border-[var(--border)]"
                       >
                         <div className="flex justify-between items-center mb-4">
                           <h3
-                            className={`font-medium ${
-                              isDarkMode ? "text-white" : "text-gray-900"
-                            }`}
+                            className="font-medium text-[var(--text)]"
                           >
                             Individual Serial Numbers (
                             {individualSerials.length} items)
@@ -1723,22 +1271,14 @@ const ProductsPage = () => {
                                 onClick={() =>
                                   setShowBulkActions(!showBulkActions)
                                 }
-                                className={`flex items-center gap-2 px-3 py-2 border rounded-lg text-sm ${
-                                  isDarkMode
-                                    ? "border-gray-600 bg-gray-700 text-white"
-                                    : "border-gray-300 bg-white text-gray-900"
-                                }`}
+                                className="flex items-center gap-2 px-3 py-2 border rounded-lg text-sm border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
                               >
                                 Bulk Actions
                                 <ChevronDown className="w-3 h-3" />
                               </button>
                               {showBulkActions && (
                                 <div
-                                  className={`absolute right-0 mt-1 border rounded-lg shadow-lg z-10 w-80 ${
-                                    isDarkMode
-                                      ? "bg-gray-800 border-gray-700"
-                                      : "bg-white border-gray-200"
-                                  }`}
+                                  className="absolute right-0 mt-1 border rounded-lg shadow-lg z-10 w-80 bg-[var(--surface)] border-[var(--border)]"
                                 >
                                   <div className="p-4">
                                     <h4 className="font-medium mb-3">
@@ -1756,8 +1296,8 @@ const ProductsPage = () => {
                                           onClick={() => setBulkWarranty("Yes")}
                                           className={`flex-1 px-2 py-1 rounded text-sm ${
                                             bulkWarranty === "Yes"
-                                              ? "bg-green-500 text-white"
-                                              : "bg-gray-100 hover:bg-gray-200"
+                                              ? "bg-[var(--success)] text-[var(--accent-fg)]"
+                                              : "bg-[var(--bg-muted)] hover:bg-[var(--border)]"
                                           }`}
                                         >
                                           Yes
@@ -1767,8 +1307,8 @@ const ProductsPage = () => {
                                           onClick={() => setBulkWarranty("No")}
                                           className={`flex-1 px-2 py-1 rounded text-sm ${
                                             bulkWarranty === "No"
-                                              ? "bg-red-500 text-white"
-                                              : "bg-gray-100 hover:bg-gray-200"
+                                              ? "bg-[var(--danger)] text-[var(--accent-fg)]"
+                                              : "bg-[var(--bg-muted)] hover:bg-[var(--border)]"
                                           }`}
                                         >
                                           No
@@ -1789,8 +1329,8 @@ const ProductsPage = () => {
                                           }
                                           className={`flex-1 px-2 py-1 rounded text-sm ${
                                             bulkProductType === "New"
-                                              ? "bg-blue-500 text-white"
-                                              : "bg-gray-100 hover:bg-gray-200"
+                                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                                              : "bg-[var(--bg-muted)] hover:bg-[var(--border)]"
                                           }`}
                                         >
                                           New
@@ -1802,8 +1342,8 @@ const ProductsPage = () => {
                                           }
                                           className={`flex-1 px-2 py-1 rounded text-sm ${
                                             bulkProductType === "PreOwned"
-                                              ? "bg-yellow-500 text-white"
-                                              : "bg-gray-100 hover:bg-gray-200"
+                                              ? "bg-[var(--warning)] text-[var(--accent-fg)]"
+                                              : "bg-[var(--bg-muted)] hover:bg-[var(--border)]"
                                           }`}
                                         >
                                           Pre-Owned
@@ -1826,11 +1366,7 @@ const ProductsPage = () => {
                                               e.target.value
                                             )
                                           }
-                                          className={`w-full px-2 py-1 border rounded text-sm mb-2 ${
-                                            isDarkMode
-                                              ? "bg-gray-700 border-gray-600 text-white"
-                                              : "bg-white border-gray-300"
-                                          }`}
+                                          className="w-full px-2 py-1 border rounded text-sm mb-2 bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
                                         />
                                         <div className="space-y-1 max-h-32 overflow-y-auto">
                                           {filteredSuppliers.map((supplier) => (
@@ -1842,13 +1378,11 @@ const ProductsPage = () => {
                                                   supplier.id
                                                 )
                                               }
-                                              className={`w-full text-left px-2 py-1 text-sm rounded hover:bg-gray-100 dark:hover:bg-gray-700 ${
+                                              className={`w-full text-left px-2 py-1 text-sm rounded hover:bg-[var(--bg-muted)] ${
                                                 selectedBulkSupplierId ===
                                                 supplier.id
-                                                  ? "bg-blue-100 text-blue-800"
-                                                  : isDarkMode
-                                                  ? "text-white"
-                                                  : "text-gray-900"
+                                                  ? "bg-[var(--accent-muted)] text-[var(--accent)]"
+                                                  : "text-[var(--text)]"
                                               }`}
                                             >
                                               {supplier.name}
@@ -1860,7 +1394,7 @@ const ProductsPage = () => {
                                               setShowAddSupplier(true);
                                               setShowBulkActions(false); // Close bulk actions dropdown
                                             }}
-                                            className="w-full text-left px-2 py-1 text-sm text-blue-500 hover:bg-blue-50 dark:hover:bg-gray-700 rounded flex items-center gap-1"
+                                            className="w-full text-left px-2 py-1 text-sm text-[var(--accent)] hover:bg-[var(--accent-muted)] rounded flex items-center gap-1"
                                           >
                                             <PlusIcon className="w-3 h-3" />
                                             Add New Supplier
@@ -1882,11 +1416,7 @@ const ProductsPage = () => {
                                         onChange={(e) =>
                                           setBulkPurchasePrice(e.target.value)
                                         }
-                                        className={`w-full px-2 py-1 border rounded text-sm ${
-                                          isDarkMode
-                                            ? "bg-gray-700 border-gray-600 text-white"
-                                            : "bg-white border-gray-300"
-                                        }`}
+                                        className="w-full px-2 py-1 border rounded text-sm bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
                                       />
                                     </div>
 
@@ -1903,11 +1433,7 @@ const ProductsPage = () => {
                                         onChange={(e) =>
                                           setBulkWholesalePrice(e.target.value)
                                         }
-                                        className={`w-full px-2 py-1 border rounded text-sm ${
-                                          isDarkMode
-                                            ? "bg-gray-700 border-gray-600 text-white"
-                                            : "bg-white border-gray-300"
-                                        }`}
+                                        className="w-full px-2 py-1 border rounded text-sm bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
                                       />
                                     </div>
 
@@ -1924,18 +1450,14 @@ const ProductsPage = () => {
                                         onChange={(e) =>
                                           setBulkRetailPrice(e.target.value)
                                         }
-                                        className={`w-full px-2 py-1 border rounded text-sm ${
-                                          isDarkMode
-                                            ? "bg-gray-700 border-gray-600 text-white"
-                                            : "bg-white border-gray-300"
-                                        }`}
+                                        className="w-full px-2 py-1 border rounded text-sm bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
                                       />
                                     </div>
 
                                     <button
                                       type="button"
                                       onClick={handleApplyBulkActions}
-                                      className="w-full mt-3 px-3 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 text-sm"
+                                      className="w-full mt-3 px-3 py-2 bg-[var(--accent)] text-[var(--accent-fg)] rounded-lg hover:bg-[var(--accent)] text-sm"
                                     >
                                       Apply Bulk Actions
                                     </button>
@@ -1949,16 +1471,10 @@ const ProductsPage = () => {
                           {individualSerials.map((serial, index) => (
                             <div
                               key={serial.id || index}
-                              className={`border rounded-lg p-3 ${
-                                isDarkMode
-                                  ? "border-gray-700 bg-gray-800"
-                                  : "border-gray-200 bg-gray-50"
-                              }`}
+                              className="border rounded-lg p-3 border-[var(--border)] bg-[var(--bg-muted)]"
                             >
                               <div
-                                className={`text-sm font-medium mb-2 ${
-                                  isDarkMode ? "text-white" : "text-gray-900"
-                                }`}
+                                className="text-sm font-medium mb-2 text-[var(--text)]"
                               >
                                 Item #{index + 1}
                               </div>
@@ -1966,11 +1482,7 @@ const ProductsPage = () => {
                                 {/* Serial Number */}
                                 <div>
                                   <label
-                                    className={`text-xs mb-1 block ${
-                                      isDarkMode
-                                        ? "text-gray-400"
-                                        : "text-gray-500"
-                                    }`}
+                                    className="text-xs mb-1 block text-[var(--text-muted)]"
                                   >
                                     Serial Number *
                                   </label>
@@ -1982,11 +1494,7 @@ const ProductsPage = () => {
                                       newSerials[index].serial = e.target.value;
                                       setIndividualSerials(newSerials);
                                     }}
-                                    className={`w-full px-2 py-1 border rounded text-sm ${
-                                      isDarkMode
-                                        ? "bg-gray-700 border-gray-600 text-white"
-                                        : "bg-white border-gray-300 text-gray-900"
-                                    }`}
+                                    className="w-full px-2 py-1 border rounded text-sm bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
                                     required={useIndividualSerials}
                                   />
                                 </div>
@@ -1995,11 +1503,7 @@ const ProductsPage = () => {
                                 <div className="grid grid-cols-2 gap-2">
                                   <div>
                                     <label
-                                      className={`text-xs mb-1 block ${
-                                        isDarkMode
-                                          ? "text-gray-400"
-                                          : "text-gray-500"
-                                      }`}
+                                      className="text-xs mb-1 block text-[var(--text-muted)]"
                                     >
                                       Warranty
                                     </label>
@@ -2013,11 +1517,7 @@ const ProductsPage = () => {
                                           .value as "Yes" | "No";
                                         setIndividualSerials(newSerials);
                                       }}
-                                      className={`w-full px-2 py-1 border rounded text-sm ${
-                                        isDarkMode
-                                          ? "bg-gray-700 border-gray-600 text-white"
-                                          : "bg-white border-gray-300 text-gray-900"
-                                      }`}
+                                      className="w-full px-2 py-1 border rounded text-sm bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
                                     >
                                       <option value="Yes">Yes</option>
                                       <option value="No">No</option>
@@ -2025,11 +1525,7 @@ const ProductsPage = () => {
                                   </div>
                                   <div>
                                     <label
-                                      className={`text-xs mb-1 block ${
-                                        isDarkMode
-                                          ? "text-gray-400"
-                                          : "text-gray-500"
-                                      }`}
+                                      className="text-xs mb-1 block text-[var(--text-muted)]"
                                     >
                                       Product Type *
                                     </label>
@@ -2043,11 +1539,7 @@ const ProductsPage = () => {
                                           .value as "New" | "PreOwned";
                                         setIndividualSerials(newSerials);
                                       }}
-                                      className={`w-full px-2 py-1 border rounded text-sm ${
-                                        isDarkMode
-                                          ? "bg-gray-700 border-gray-600 text-white"
-                                          : "bg-white border-gray-300 text-gray-900"
-                                      }`}
+                                      className="w-full px-2 py-1 border rounded text-sm bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
                                       required={useIndividualSerials}
                                     >
                                       <option value="New">New</option>
@@ -2061,11 +1553,7 @@ const ProductsPage = () => {
                                 {/* Supplier for this serial - FIXED: Use setShowAddSupplier */}
                                 <div>
                                   <label
-                                    className={`text-xs mb-1 block ${
-                                      isDarkMode
-                                        ? "text-gray-400"
-                                        : "text-gray-500"
-                                    }`}
+                                    className="text-xs mb-1 block text-[var(--text-muted)]"
                                   >
                                     Supplier (Optional)
                                   </label>
@@ -2085,11 +1573,7 @@ const ProductsPage = () => {
                                         setIndividualSerials(newSerials);
                                       }
                                     }}
-                                    className={`w-full px-2 py-1 border rounded text-sm ${
-                                      isDarkMode
-                                        ? "bg-gray-700 border-gray-600 text-white"
-                                        : "bg-white border-gray-300 text-gray-900"
-                                    }`}
+                                    className="w-full px-2 py-1 border rounded text-sm bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
                                   >
                                     <option value="">Select Supplier</option>
                                     {suppliers.map((supplier) => (
@@ -2102,7 +1586,7 @@ const ProductsPage = () => {
                                     ))}
                                     <option
                                       value="add-new"
-                                      className="text-blue-500 font-medium"
+                                      className="text-[var(--accent)] font-medium"
                                     >
                                       + Add New Supplier
                                     </option>
@@ -2113,11 +1597,7 @@ const ProductsPage = () => {
                                 <div className="grid grid-cols-1 gap-2">
                                   <div>
                                     <label
-                                      className={`text-xs mb-1 block ${
-                                        isDarkMode
-                                          ? "text-gray-400"
-                                          : "text-gray-500"
-                                      }`}
+                                      className="text-xs mb-1 block text-[var(--text-muted)]"
                                     >
                                       Purchase Price *
                                     </label>
@@ -2133,21 +1613,13 @@ const ProductsPage = () => {
                                           parseFloat(e.target.value);
                                         setIndividualSerials(newSerials);
                                       }}
-                                      className={`w-full px-2 py-1 border rounded text-sm ${
-                                        isDarkMode
-                                          ? "bg-gray-700 border-gray-600 text-white"
-                                          : "bg-white border-gray-300 text-gray-900"
-                                      }`}
+                                      className="w-full px-2 py-1 border rounded text-sm bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
                                       required={useIndividualSerials}
                                     />
                                   </div>
                                   <div>
                                     <label
-                                      className={`text-xs mb-1 block ${
-                                        isDarkMode
-                                          ? "text-gray-400"
-                                          : "text-gray-500"
-                                      }`}
+                                      className="text-xs mb-1 block text-[var(--text-muted)]"
                                     >
                                       Wholesale Price *
                                     </label>
@@ -2163,21 +1635,13 @@ const ProductsPage = () => {
                                           parseFloat(e.target.value);
                                         setIndividualSerials(newSerials);
                                       }}
-                                      className={`w-full px-2 py-1 border rounded text-sm ${
-                                        isDarkMode
-                                          ? "bg-gray-700 border-gray-600 text-white"
-                                          : "bg-white border-gray-300 text-gray-900"
-                                      }`}
+                                      className="w-full px-2 py-1 border rounded text-sm bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
                                       required={useIndividualSerials}
                                     />
                                   </div>
                                   <div>
                                     <label
-                                      className={`text-xs mb-1 block ${
-                                        isDarkMode
-                                          ? "text-gray-400"
-                                          : "text-gray-500"
-                                      }`}
+                                      className="text-xs mb-1 block text-[var(--text-muted)]"
                                     >
                                       Retail Price *
                                     </label>
@@ -2193,11 +1657,7 @@ const ProductsPage = () => {
                                           parseFloat(e.target.value);
                                         setIndividualSerials(newSerials);
                                       }}
-                                      className={`w-full px-2 py-1 border rounded text-sm ${
-                                        isDarkMode
-                                          ? "bg-gray-700 border-gray-600 text-white"
-                                          : "bg-white border-gray-300 text-gray-900"
-                                      }`}
+                                      className="w-full px-2 py-1 border rounded text-sm bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
                                       required={useIndividualSerials}
                                     />
                                   </div>
@@ -2207,9 +1667,7 @@ const ProductsPage = () => {
                           ))}
                         </div>
                         <div
-                          className={`mt-3 text-sm ${
-                            isDarkMode ? "text-gray-400" : "text-gray-500"
-                          }`}
+                          className="mt-3 text-sm text-[var(--text-muted)]"
                         >
                           <p>
                             ✓ Serial numbers are required for serialized
@@ -2233,20 +1691,14 @@ const ProductsPage = () => {
                     {/* Specification */}
                     <div>
                       <label
-                        className={`block text-sm font-medium mb-1 ${
-                          isDarkMode ? "text-gray-300" : "text-gray-700"
-                        }`}
+                        className="block text-sm font-medium mb-1 text-[var(--text-muted)]"
                       >
                         Specification
                       </label>
                       <input
                         type="text"
                         name="specification"
-                        className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                          isDarkMode
-                            ? "bg-gray-700 border-gray-600 text-white"
-                            : "bg-white border-gray-300 text-gray-900"
-                        }`}
+                        className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
                         defaultValue={editingProduct?.specification || ""}
                       />
                     </div>
@@ -2254,20 +1706,14 @@ const ProductsPage = () => {
                     {/* Description */}
                     <div>
                       <label
-                        className={`block text-sm font-medium mb-1 ${
-                          isDarkMode ? "text-gray-300" : "text-gray-700"
-                        }`}
+                        className="block text-sm font-medium mb-1 text-[var(--text-muted)]"
                       >
                         Description
                       </label>
                       <textarea
                         name="description"
                         rows={3}
-                        className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                          isDarkMode
-                            ? "bg-gray-700 border-gray-600 text-white"
-                            : "bg-white border-gray-300 text-gray-900"
-                        }`}
+                        className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
                         defaultValue={editingProduct?.description || ""}
                       />
                     </div>
@@ -2290,17 +1736,13 @@ const ProductsPage = () => {
                         setProductSearchTerm("");
                         setFilteredProductsForModal([]);
                       }}
-                      className={`px-4 py-2 border rounded-lg hover:bg-gray-50 cursor-pointer ${
-                        isDarkMode
-                          ? "border-gray-600 text-white hover:bg-gray-700"
-                          : "border-gray-300 text-gray-900 hover:bg-gray-100"
-                      }`}
+                      className="px-4 py-2 border rounded-lg hover:bg-[var(--bg-muted)] cursor-pointer border-[var(--border)] text-[var(--text)] hover:bg-[var(--bg-muted)]"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 cursor-pointer"
+                      className="px-4 py-2 bg-[var(--accent)] text-[var(--accent-fg)] rounded-lg hover:bg-[var(--accent)] cursor-pointer"
                     >
                       {editingProduct ? "Update" : "Add"} Product
                     </button>
@@ -2315,21 +1757,19 @@ const ProductsPage = () => {
         {showDeleteConfirm && (
           <div className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
             <div
-              className={`rounded-lg border max-w-md w-full ${
-                isDarkMode ? "bg-gray-800 border-gray-700" : "bg-white"
-              }`}
+              className="rounded-lg border max-w-md w-full bg-[var(--surface)] border-[var(--border)]"
             >
               <div className="p-6">
                 <div className="flex items-center gap-3 mb-4">
-                  <div className="p-2 bg-orange-100 rounded-lg dark:bg-orange-900/20">
+                  <div className="p-2 bg-[var(--warning-muted)] rounded-lg">
                     <Trash2 className="w-6 h-6 text-orange-500" />
                   </div>
-                  <h3 className="text-lg font-bold dark:text-white">
+                  <h3 className="text-lg font-bold text-[var(--text)]">
                     Mark Product as Unavailable
                   </h3>
                 </div>
 
-                <p className="text-gray-600 mb-6 dark:text-gray-400">
+                <p className="text-[var(--text-muted)] mb-6 text-[var(--text-subtle)]">
                   Are you sure you want to mark{" "}
                   <strong>{productToDeleteName}</strong> as unavailable? This
                   product will be hidden from active listings but the data will
@@ -2343,13 +1783,13 @@ const ProductsPage = () => {
                       setProductToDelete(null);
                       setProductToDeleteName("");
                     }}
-                    className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 dark:border-gray-600 dark:text-white dark:hover:bg-gray-700"
+                    className="px-4 py-2 border border-[var(--border)] rounded-lg hover:bg-[var(--bg-muted)] border-[var(--border)] text-[var(--text)] hover:bg-[var(--bg-muted)]"
                   >
                     Cancel
                   </button>
                   <button
                     onClick={confirmDeleteProduct}
-                    className="px-4 py-2 bg-orange-500 text-white rounded-lg hover:bg-orange-600"
+                    className="px-4 py-2 bg-[var(--warning)] text-[var(--accent-fg)] rounded-lg hover:opacity-90"
                   >
                     Mark as Unavailable
                   </button>
@@ -2363,11 +1803,7 @@ const ProductsPage = () => {
         {showAlertModal && (
           <div className="fixed inset-0 flex backdrop-blur-sm items-center justify-center z-[10000] p-4">
             <div
-              className={`p-6 rounded-xl border w-full max-w-md transform transition-all duration-300 scale-100 ${
-                isDarkMode
-                  ? "bg-gray-900 border-gray-700"
-                  : "bg-white border-gray-200"
-              }`}
+              className="p-6 rounded-xl border w-full max-w-md transform transition-all duration-300 scale-100 bg-[var(--surface)] border-[var(--border)]"
               onClick={(e) => e.stopPropagation()}
             >
               <div
@@ -2376,16 +1812,14 @@ const ProductsPage = () => {
                     ? "text-red-500"
                     : alertType === "success"
                     ? "text-green-500"
-                    : "text-blue-500"
+                    : "text-[var(--accent)]"
                 }`}
               >
                 <AlertCircle size={24} className="mr-3" />
                 <h3 className="text-lg font-bold capitalize">{alertType}</h3>
               </div>
               <p
-                className={`mb-6 ${
-                  isDarkMode ? "text-gray-300" : "text-gray-700"
-                }`}
+                className="mb-6 text-[var(--text-muted)]"
               >
                 {alertMessage}
               </p>
@@ -2393,18 +1827,18 @@ const ProductsPage = () => {
                 onClick={() => setShowAlertModal(false)}
                 className={`w-full py-2 rounded-lg font-medium transition-colors cursor-pointer ${
                   alertType === "error"
-                    ? "bg-red-500 hover:bg-red-600"
+                    ? "bg-[var(--danger)] hover:opacity-90"
                     : alertType === "success"
-                    ? "bg-green-500 hover:bg-green-600"
-                    : "bg-blue-500 hover:bg-blue-600"
-                } text-white`}
+                    ? "bg-[var(--success)] hover:opacity-90"
+                    : "bg-[var(--accent)] hover:bg-[var(--accent-hover)]"
+                } text-[var(--accent-fg)]`}
               >
                 OK
               </button>
             </div>
           </div>
         )}
-      </div>
+      </ModulePage>
     </ProviderWrapper>
   );
 };

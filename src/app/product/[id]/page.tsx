@@ -56,6 +56,15 @@ import {
   useGetProductsQuery,
 } from "@/state/api";
 import ProviderWrapper from "@/app/(components)/ProviderWrapper";
+import {
+  ModulePage,
+  PageHeader,
+  LoadingBlock,
+  ErrorBlock,
+  Button,
+  Badge,
+} from "@/components/ui";
+import { statusTone, formatStatusLabel } from "@/lib/statusTone";
 
 // Define the Transaction interface
 interface Transaction {
@@ -95,7 +104,6 @@ const SingleProductPage = () => {
     (state) => state.global.isSidebarCollapsed
   );
   const isPOSPanelOpen = useAppSelector((state) => state.global.isPOSPanelOpen);
-  const isDarkMode = useAppSelector((state) => state.global.isDarkMode);
 
   // RTK Query hooks
   const {
@@ -611,6 +619,18 @@ const SingleProductPage = () => {
           productType: s.productType,
           supplier_id: s.supplier_id,
         }));
+      } else {
+        const retailPrice = parseFloat(
+          String(formData.get("retailPrice") || ""),
+        );
+        if (!Number.isFinite(retailPrice) || retailPrice <= 0) {
+          showAlert(
+            "Retail price is required for bulk (non-serialized) products",
+            "error",
+          );
+          return;
+        }
+        productData.retailPrice = retailPrice;
       }
 
       await updateProduct({
@@ -645,18 +665,21 @@ const SingleProductPage = () => {
     if (quantity === 0) {
       return {
         status: "Out of Stock",
+        tone: "danger" as const,
         color: "text-red-500",
         bg: "bg-red-100 dark:bg-red-900/20",
       };
     } else if (quantity < 10) {
       return {
         status: "Low Stock",
+        tone: "warning" as const,
         color: "text-orange-500",
         bg: "bg-orange-100 dark:bg-orange-900/20",
       };
     } else {
       return {
         status: "In Stock",
+        tone: "success" as const,
         color: "text-green-500",
         bg: "bg-green-100 dark:bg-green-900/20",
       };
@@ -689,7 +712,7 @@ const SingleProductPage = () => {
 
   // Helper function to calculate content margin
   const getContentMargin = () => {
-    let margin = "ml-0 ";
+    const margin = "ml-0 ";
 
     if (!isSidebarCollapsed) {
       // margin += "md:ml-64 ";
@@ -730,46 +753,32 @@ const SingleProductPage = () => {
 
   if (isLoading) {
     return (
-      <div
-        className={`${getContentMargin()} p-6 min-h-screen bg-gray-50 flex items-center justify-center`}
-      >
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading product details...</p>
-        </div>
-      </div>
+      <ProviderWrapper>
+        <LoadingBlock label="Loading product details…" />
+      </ProviderWrapper>
     );
   }
 
   if (error || !product) {
     return (
-      <div
-        className={`${getContentMargin()} p-6 min-h-screen bg-gray-50 flex items-center justify-center`}
-      >
-        <div className="text-center">
-          <Package className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-red-800 mb-2">
-            Product Not Found
-          </h3>
-          <p className="text-red-600 mb-4">
-            The product you're looking for doesn't exist or has been removed.
-          </p>
-          <div className="flex gap-3 justify-center">
-            <button
-              onClick={() => router.push("/product")}
-              className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg"
-            >
-              Back to Products
-            </button>
-            <button
-              onClick={() => refetch()}
-              className="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg"
-            >
-              Retry
-            </button>
-          </div>
-        </div>
-      </div>
+      <ProviderWrapper>
+        <ErrorBlock
+          title="Product not found"
+          description="The product you're looking for doesn't exist or has been removed."
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button variant="outline" size="sm" onClick={() => router.push("/product")}>
+                <ArrowLeft className="h-4 w-4" />
+                Back to Products
+              </Button>
+              <Button size="sm" onClick={() => refetch()}>
+                <RefreshCw className="h-4 w-4" />
+                Retry
+              </Button>
+            </div>
+          }
+        />
+      </ProviderWrapper>
     );
   }
 
@@ -787,13 +796,13 @@ const SingleProductPage = () => {
         case "sales":
           return <TrendingUp className="w-4 h-4 text-green-500" />;
         case "purchases":
-          return <ShoppingCart className="w-4 h-4 text-blue-500" />;
+          return <ShoppingCart className="w-4 h-4 text-[var(--accent)]" />;
         case "returns":
           return <Undo2 className="w-4 h-4 text-orange-500" />;
         case "exchanges":
-          return <ArrowLeftRight className="w-4 h-4 text-purple-500" />;
+          return <ArrowLeftRight className="w-4 h-4 text-[var(--accent)]" />;
         default:
-          return <Eye className="w-4 h-4 text-gray-500" />;
+          return <Eye className="w-4 h-4 text-[var(--text-muted)]" />;
       }
     };
 
@@ -806,9 +815,9 @@ const SingleProductPage = () => {
         case "returns":
           return <Plus className="w-3 h-3 text-green-500" />;
         case "exchanges":
-          return <ArrowLeftRight className="w-3 h-3 text-blue-500" />;
+          return <ArrowLeftRight className="w-3 h-3 text-[var(--accent)]" />;
         default:
-          return <Hash className="w-3 h-3 text-gray-500" />;
+          return <Hash className="w-3 h-3 text-[var(--text-muted)]" />;
       }
     };
 
@@ -816,9 +825,7 @@ const SingleProductPage = () => {
       <div className="overflow-x-auto">
         <table className="w-full">
           <thead
-            className={`border-b ${
-              isDarkMode ? "border-gray-700" : "border-gray-200"
-            }`}
+            className={`border-b border-[var(--border)]`}
           >
             <tr>
               <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider">
@@ -846,11 +853,11 @@ const SingleProductPage = () => {
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+          <tbody className="divide-y divide-[var(--border)]">
             {transactions.map((transaction) => (
               <tr
                 key={transaction.id}
-                className="hover:bg-gray-50 dark:hover:bg-gray-800"
+                className="hover:bg-[var(--bg-muted)]"
               >
                 <td className="px-4 py-3 whitespace-nowrap text-sm">
                   {new Date(transaction.date).toLocaleDateString()}
@@ -870,7 +877,7 @@ const SingleProductPage = () => {
                 <td className="px-4 py-3 whitespace-nowrap text-sm font-medium">
                   ৳{transaction.total.toFixed(2)}
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap text-sm text-blue-600 dark:text-blue-400">
+                <td className="px-4 py-3 whitespace-nowrap text-sm text-[var(--accent)] ">
                   {transaction.invoiceNumber || "N/A"}
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap">
@@ -885,17 +892,9 @@ const SingleProductPage = () => {
                       {transaction.isOldProduct ? "Old Product" : "New Product"}
                     </span>
                   ) : (
-                    <span
-                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                        transaction.status === "completed"
-                          ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
-                          : transaction.status === "pending"
-                          ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200"
-                          : "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300"
-                      }`}
-                    >
-                      {transaction.status || "Completed"}
-                    </span>
+                    <Badge tone={statusTone(transaction.status || "completed")}>
+                      {formatStatusLabel(transaction.status || "Completed")}
+                    </Badge>
                   )}
                 </td>
               </tr>
@@ -903,7 +902,7 @@ const SingleProductPage = () => {
           </tbody>
         </table>
         {transactions.length === 0 && (
-          <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+          <div className="text-center py-8 text-[var(--text-muted)]">
             No {type} records found for this product.
           </div>
         )}
@@ -915,17 +914,11 @@ const SingleProductPage = () => {
   const EditProductModal = () => (
     <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center z-50 p-4">
       <div
-        className={`rounded-lg border max-w-4xl w-full max-h-[90vh] overflow-y-auto ${
-          isDarkMode
-            ? "bg-gray-800 border-gray-700"
-            : "bg-white border-gray-200"
-        }`}
+        className={`rounded-lg border max-w-4xl w-full max-h-[90vh] overflow-y-auto bg-[var(--surface)] border-[var(--border)]`}
       >
         <div className="p-6">
           <h2
-            className={`text-xl font-bold mb-4 ${
-              isDarkMode ? "text-white" : "text-gray-900"
-            }`}
+            className={`text-xl font-bold mb-4 text-[var(--text)]`}
           >
             Edit Product
           </h2>
@@ -939,9 +932,7 @@ const SingleProductPage = () => {
               {/* Product Name with Search/Select */}
               <div>
                 <label
-                  className={`block text-sm font-medium mb-1 ${
-                    isDarkMode ? "text-gray-300" : "text-gray-700"
-                  }`}
+                  className={`block text-sm font-medium mb-1 text-[var(--text)]`}
                 >
                   Product Name *
                 </label>
@@ -952,18 +943,14 @@ const SingleProductPage = () => {
                     required
                     value={productSearchTerm}
                     onChange={(e) => setProductSearchTerm(e.target.value)}
-                    className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                      isDarkMode
-                        ? "bg-gray-700 border-gray-600 text-white"
-                        : "bg-white border-gray-300 text-gray-900"
-                    }`}
+                    className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                     placeholder="Search or type product name..."
                   />
                   {productSearchTerm && (
                     <button
                       type="button"
                       onClick={() => setProductSearchTerm("")}
-                      className="absolute right-2 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                      className="absolute right-2 top-1/2 transform -translate-y-1/2 text-[var(--text-subtle)] hover:text-[var(--text-muted)]"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -971,11 +958,7 @@ const SingleProductPage = () => {
                 </div>
                 {filteredProducts.length > 0 && productSearchTerm && (
                   <div
-                    className={`absolute z-10 w-full mt-1 border rounded-lg shadow-lg max-h-60 overflow-y-auto ${
-                      isDarkMode
-                        ? "bg-gray-800 border-gray-700"
-                        : "bg-white border-gray-200"
-                    }`}
+                    className={`absolute z-10 w-full mt-1 border rounded-lg shadow-lg max-h-60 overflow-y-auto bg-[var(--surface)] border-[var(--border)]`}
                   >
                     {filteredProducts.map((prod) => (
                       <button
@@ -985,11 +968,7 @@ const SingleProductPage = () => {
                           setProductSearchTerm(prod.name);
                           setFilteredProducts([]);
                         }}
-                        className={`w-full text-left px-3 py-2 ${
-                          isDarkMode
-                            ? "hover:bg-gray-700 text-white"
-                            : "hover:bg-gray-100 text-gray-900"
-                        }`}
+                        className={`w-full text-left px-3 py-2 hover:bg-[var(--bg-muted)] text-[var(--text)]`}
                       >
                         {prod.name}
                       </button>
@@ -1003,9 +982,7 @@ const SingleProductPage = () => {
                 {/* Category with Add New option */}
                 <div className="relative" ref={modalCategoryDropdownRef}>
                   <label
-                    className={`block text-sm font-medium mb-1 ${
-                      isDarkMode ? "text-gray-300" : "text-gray-700"
-                    }`}
+                    className={`block text-sm font-medium mb-1 text-[var(--text)]`}
                   >
                     Category *
                   </label>
@@ -1014,11 +991,7 @@ const SingleProductPage = () => {
                     onClick={() =>
                       setShowModalCategoryDropdown(!showModalCategoryDropdown)
                     }
-                    className={`flex items-center justify-between w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                      isDarkMode
-                        ? "bg-gray-700 border-gray-600 text-white"
-                        : "bg-white border-gray-300 text-gray-900"
-                    }`}
+                    className={`flex items-center justify-between w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                   >
                     <span>{selectedCategoryName || "Select Category *"}</span>
                     <ChevronDown className="w-4 h-4" />
@@ -1026,11 +999,7 @@ const SingleProductPage = () => {
 
                   {showModalCategoryDropdown && (
                     <div
-                      className={`absolute z-10 w-full mt-1 border rounded-lg shadow-lg max-h-60 overflow-y-auto ${
-                        isDarkMode
-                          ? "bg-gray-800 border-gray-700"
-                          : "bg-white border-gray-200"
-                      }`}
+                      className={`absolute z-10 w-full mt-1 border rounded-lg shadow-lg max-h-60 overflow-y-auto bg-[var(--surface)] border-[var(--border)]`}
                     >
                       {!showNewCategoryInput ? (
                         <>
@@ -1043,21 +1012,17 @@ const SingleProductPage = () => {
                                   setSelectedCategoryId(category.id);
                                   setShowModalCategoryDropdown(false);
                                 }}
-                                className={`w-full text-left px-3 py-2 ${
-                                  isDarkMode
-                                    ? "hover:bg-gray-700 text-white"
-                                    : "hover:bg-gray-100 text-gray-900"
-                                }`}
+                                className={`w-full text-left px-3 py-2 hover:bg-[var(--bg-muted)] text-[var(--text)]`}
                               >
                                 {category.name}
                               </button>
                             </div>
                           ))}
-                          <div className="border-t border-gray-200 dark:border-gray-700">
+                          <div className="border-t border-[var(--border)]">
                             <button
                               type="button"
                               onClick={() => setShowNewCategoryInput(true)}
-                              className="w-full text-left px-3 py-2 text-blue-500 hover:bg-blue-50 dark:hover:bg-gray-700 flex items-center gap-2"
+                              className="w-full text-left px-3 py-2 text-[var(--accent)] hover:bg-[var(--accent-muted)] flex items-center gap-2"
                             >
                               <PlusIcon className="w-4 h-4" />
                               Add New Category
@@ -1074,17 +1039,13 @@ const SingleProductPage = () => {
                                 setNewCategoryName(e.target.value)
                               }
                               placeholder="Enter new category name *"
-                              className={`flex-1 px-3 py-1 border rounded text-sm ${
-                                isDarkMode
-                                  ? "bg-gray-700 border-gray-600 text-white"
-                                  : "bg-white border-gray-300"
-                              }`}
+                              className={`flex-1 px-3 py-1 border rounded text-sm bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                               autoFocus
                             />
                             <button
                               type="button"
                               onClick={handleAddNewCategory}
-                              className="px-3 py-1 bg-blue-500 text-white rounded text-sm hover:bg-blue-600"
+                              className="px-3 py-1 bg-[var(--accent)] text-white rounded text-sm hover:bg-[var(--accent)]"
                             >
                               Add
                             </button>
@@ -1095,7 +1056,7 @@ const SingleProductPage = () => {
                               setShowNewCategoryInput(false);
                               setNewCategoryName("");
                             }}
-                            className="text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400"
+                            className="text-sm text-[var(--text-muted)] hover:text-[var(--text)]"
                           >
                             Cancel
                           </button>
@@ -1108,9 +1069,7 @@ const SingleProductPage = () => {
                 {/* Quantity */}
                 <div>
                   <label
-                    className={`block text-sm font-medium mb-1 ${
-                      isDarkMode ? "text-gray-300" : "text-gray-700"
-                    }`}
+                    className={`block text-sm font-medium mb-1 text-[var(--text)]`}
                   >
                     Quantity *
                   </label>
@@ -1119,11 +1078,7 @@ const SingleProductPage = () => {
                     name="quantity"
                     required
                     min="1"
-                    className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                      isDarkMode
-                        ? "bg-gray-700 border-gray-600 text-white"
-                        : "bg-white border-gray-300 text-gray-900"
-                    }`}
+                    className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                     defaultValue={editingProduct?.quantity || 1}
                     onChange={(e) => {
                       const qty = parseInt(e.target.value) || 1;
@@ -1149,6 +1104,26 @@ const SingleProductPage = () => {
                     }}
                   />
                 </div>
+
+                {!useIndividualSerials && (
+                  <div>
+                    <label
+                      className={`block text-sm font-medium mb-1 text-[var(--text)]`}
+                    >
+                      Retail Price (৳) *
+                    </label>
+                    <input
+                      type="number"
+                      name="retailPrice"
+                      required
+                      min="1"
+                      step="1"
+                      className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
+                      defaultValue={editingProduct?.retailPrice || ""}
+                      placeholder="Default POS sell price"
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Individual Serial Toggle */}
@@ -1197,9 +1172,7 @@ const SingleProductPage = () => {
                   className="w-4 h-4"
                 />
                 <label
-                  className={`text-sm ${
-                    isDarkMode ? "text-gray-300" : "text-gray-700"
-                  }`}
+                  className={`text-sm text-[var(--text)]`}
                 >
                   Track individual serial numbers
                 </label>
@@ -1208,15 +1181,11 @@ const SingleProductPage = () => {
               {/* Individual Serial Numbers Section */}
               {useIndividualSerials && (
                 <div
-                  className={`mt-2 p-4 border rounded-lg ${
-                    isDarkMode ? "border-gray-700" : "border-gray-200"
-                  }`}
+                  className={`mt-2 p-4 border rounded-lg border-[var(--border)]`}
                 >
                   <div className="flex justify-between items-center mb-4">
                     <h3
-                      className={`font-medium ${
-                        isDarkMode ? "text-white" : "text-gray-900"
-                      }`}
+                      className={`font-medium text-[var(--text)]`}
                     >
                       Individual Serial Numbers ({individualSerials.length}{" "}
                       items)
@@ -1227,22 +1196,14 @@ const SingleProductPage = () => {
                         <button
                           type="button"
                           onClick={() => setShowBulkActions(!showBulkActions)}
-                          className={`flex items-center gap-2 px-3 py-2 border rounded-lg text-sm ${
-                            isDarkMode
-                              ? "border-gray-600 bg-gray-700 text-white"
-                              : "border-gray-300 bg-white text-gray-900"
-                          }`}
+                          className={`flex items-center gap-2 px-3 py-2 border rounded-lg text-sm border-[var(--border)] bg-[var(--surface)] text-[var(--text)]`}
                         >
                           Bulk Actions
                           <ChevronDown className="w-3 h-3" />
                         </button>
                         {showBulkActions && (
                           <div
-                            className={`absolute right-0 mt-1 border rounded-lg shadow-lg z-10 w-80 ${
-                              isDarkMode
-                                ? "bg-gray-800 border-gray-700"
-                                : "bg-white border-gray-200"
-                            }`}
+                            className={`absolute right-0 mt-1 border rounded-lg shadow-lg z-10 w-80 bg-[var(--surface)] border-[var(--border)]`}
                           >
                             <div className="p-4">
                               <h4 className="font-medium mb-3">
@@ -1291,7 +1252,7 @@ const SingleProductPage = () => {
                                     onClick={() => setBulkProductType("New")}
                                     className={`flex-1 px-2 py-1 rounded text-sm ${
                                       bulkProductType === "New"
-                                        ? "bg-blue-500 text-white"
+                                        ? "bg-[var(--accent)] text-white"
                                         : "bg-gray-100 hover:bg-gray-200"
                                     }`}
                                   >
@@ -1326,11 +1287,7 @@ const SingleProductPage = () => {
                                     onChange={(e) =>
                                       setBulkSupplierSearch(e.target.value)
                                     }
-                                    className={`w-full px-2 py-1 border rounded text-sm mb-2 ${
-                                      isDarkMode
-                                        ? "bg-gray-700 border-gray-600 text-white"
-                                        : "bg-white border-gray-300"
-                                    }`}
+                                    className={`w-full px-2 py-1 border rounded text-sm mb-2 bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                                   />
                                   <div className="space-y-1 max-h-32 overflow-y-auto">
                                     {filteredSuppliers.map((supplier) => (
@@ -1340,12 +1297,10 @@ const SingleProductPage = () => {
                                         onClick={() =>
                                           setSelectedBulkSupplierId(supplier.id)
                                         }
-                                        className={`w-full text-left px-2 py-1 text-sm rounded hover:bg-gray-100 dark:hover:bg-gray-700 ${
+                                        className={`w-full text-left px-2 py-1 text-sm rounded hover:bg-[var(--bg-muted)] ${
                                           selectedBulkSupplierId === supplier.id
                                             ? "bg-blue-100 text-blue-800"
-                                            : isDarkMode
-                                            ? "text-white"
-                                            : "text-gray-900"
+                                            : "text-[var(--text)]"
                                         }`}
                                       >
                                         {supplier.name}
@@ -1357,7 +1312,7 @@ const SingleProductPage = () => {
                                         setShowAddSupplierModal(true);
                                         setShowBulkActions(false); // Close bulk actions dropdown
                                       }}
-                                      className="w-full text-left px-2 py-1 text-sm text-blue-500 hover:bg-blue-50 dark:hover:bg-gray-700 rounded flex items-center gap-1"
+                                      className="w-full text-left px-2 py-1 text-sm text-[var(--accent)] hover:bg-[var(--accent-muted)] rounded flex items-center gap-1"
                                     >
                                       <PlusIcon className="w-3 h-3" />
                                       Add New Supplier
@@ -1379,11 +1334,7 @@ const SingleProductPage = () => {
                                   onChange={(e) =>
                                     setBulkPurchasePrice(e.target.value)
                                   }
-                                  className={`w-full px-2 py-1 border rounded text-sm ${
-                                    isDarkMode
-                                      ? "bg-gray-700 border-gray-600 text-white"
-                                      : "bg-white border-gray-300"
-                                  }`}
+                                  className={`w-full px-2 py-1 border rounded text-sm bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                                 />
                               </div>
 
@@ -1400,11 +1351,7 @@ const SingleProductPage = () => {
                                   onChange={(e) =>
                                     setBulkWholesalePrice(e.target.value)
                                   }
-                                  className={`w-full px-2 py-1 border rounded text-sm ${
-                                    isDarkMode
-                                      ? "bg-gray-700 border-gray-600 text-white"
-                                      : "bg-white border-gray-300"
-                                  }`}
+                                  className={`w-full px-2 py-1 border rounded text-sm bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                                 />
                               </div>
 
@@ -1421,18 +1368,14 @@ const SingleProductPage = () => {
                                   onChange={(e) =>
                                     setBulkRetailPrice(e.target.value)
                                   }
-                                  className={`w-full px-2 py-1 border rounded text-sm ${
-                                    isDarkMode
-                                      ? "bg-gray-700 border-gray-600 text-white"
-                                      : "bg-white border-gray-300"
-                                  }`}
+                                  className={`w-full px-2 py-1 border rounded text-sm bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                                 />
                               </div>
 
                               <button
                                 type="button"
                                 onClick={handleApplyBulkActions}
-                                className="w-full mt-3 px-3 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 text-sm"
+                                className="w-full mt-3 px-3 py-2 bg-[var(--accent)] text-white rounded-lg hover:bg-[var(--accent)] text-sm"
                               >
                                 Apply Bulk Actions
                               </button>
@@ -1446,16 +1389,10 @@ const SingleProductPage = () => {
                     {individualSerials.map((serial, index) => (
                       <div
                         key={serial.id || index}
-                        className={`border rounded-lg p-3 ${
-                          isDarkMode
-                            ? "border-gray-700 bg-gray-800"
-                            : "border-gray-200 bg-gray-50"
-                        }`}
+                        className={`border rounded-lg p-3 border-[var(--border)] bg-[var(--bg-muted)]`}
                       >
                         <div
-                          className={`text-sm font-medium mb-2 ${
-                            isDarkMode ? "text-white" : "text-gray-900"
-                          }`}
+                          className={`text-sm font-medium mb-2 text-[var(--text)]`}
                         >
                           Item #{index + 1}
                         </div>
@@ -1463,9 +1400,7 @@ const SingleProductPage = () => {
                           {/* Serial Number */}
                           <div>
                             <label
-                              className={`text-xs mb-1 block ${
-                                isDarkMode ? "text-gray-400" : "text-gray-500"
-                              }`}
+                              className={`text-xs mb-1 block text-[var(--text-muted)]`}
                             >
                               Serial Number *
                             </label>
@@ -1477,11 +1412,7 @@ const SingleProductPage = () => {
                                 newSerials[index].serial = e.target.value;
                                 setIndividualSerials(newSerials);
                               }}
-                              className={`w-full px-2 py-1 border rounded text-sm ${
-                                isDarkMode
-                                  ? "bg-gray-700 border-gray-600 text-white"
-                                  : "bg-white border-gray-300 text-gray-900"
-                              }`}
+                              className={`w-full px-2 py-1 border rounded text-sm bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                               required={useIndividualSerials}
                             />
                           </div>
@@ -1490,9 +1421,7 @@ const SingleProductPage = () => {
                           <div className="grid grid-cols-2 gap-2">
                             <div>
                               <label
-                                className={`text-xs mb-1 block ${
-                                  isDarkMode ? "text-gray-400" : "text-gray-500"
-                                }`}
+                                className={`text-xs mb-1 block text-[var(--text-muted)]`}
                               >
                                 Warranty
                               </label>
@@ -1504,11 +1433,7 @@ const SingleProductPage = () => {
                                     .value as "Yes" | "No";
                                   setIndividualSerials(newSerials);
                                 }}
-                                className={`w-full px-2 py-1 border rounded text-sm ${
-                                  isDarkMode
-                                    ? "bg-gray-700 border-gray-600 text-white"
-                                    : "bg-white border-gray-300 text-gray-900"
-                                }`}
+                                className={`w-full px-2 py-1 border rounded text-sm bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                               >
                                 <option value="Yes">Yes</option>
                                 <option value="No">No</option>
@@ -1516,9 +1441,7 @@ const SingleProductPage = () => {
                             </div>
                             <div>
                               <label
-                                className={`text-xs mb-1 block ${
-                                  isDarkMode ? "text-gray-400" : "text-gray-500"
-                                }`}
+                                className={`text-xs mb-1 block text-[var(--text-muted)]`}
                               >
                                 Product Type *
                               </label>
@@ -1530,11 +1453,7 @@ const SingleProductPage = () => {
                                     .value as "New" | "PreOwned";
                                   setIndividualSerials(newSerials);
                                 }}
-                                className={`w-full px-2 py-1 border rounded text-sm ${
-                                  isDarkMode
-                                    ? "bg-gray-700 border-gray-600 text-white"
-                                    : "bg-white border-gray-300 text-gray-900"
-                                }`}
+                                className={`w-full px-2 py-1 border rounded text-sm bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                                 required={useIndividualSerials}
                               >
                                 <option value="New">New</option>
@@ -1546,9 +1465,7 @@ const SingleProductPage = () => {
                           {/* Supplier for this serial */}
                           <div>
                             <label
-                              className={`text-xs mb-1 block ${
-                                isDarkMode ? "text-gray-400" : "text-gray-500"
-                              }`}
+                              className={`text-xs mb-1 block text-[var(--text-muted)]`}
                             >
                               Supplier (Optional)
                             </label>
@@ -1565,11 +1482,7 @@ const SingleProductPage = () => {
                                   setIndividualSerials(newSerials);
                                 }
                               }}
-                              className={`w-full px-2 py-1 border rounded text-sm ${
-                                isDarkMode
-                                  ? "bg-gray-700 border-gray-600 text-white"
-                                  : "bg-white border-gray-300 text-gray-900"
-                              }`}
+                              className={`w-full px-2 py-1 border rounded text-sm bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                             >
                               <option value="">Select Supplier</option>
                               {suppliers.map((supplier) => (
@@ -1579,7 +1492,7 @@ const SingleProductPage = () => {
                               ))}
                               <option
                                 value="add-new"
-                                className="text-blue-500 font-medium"
+                                className="text-[var(--accent)] font-medium"
                               >
                                 + Add New Supplier
                               </option>
@@ -1590,9 +1503,7 @@ const SingleProductPage = () => {
                           <div className="grid grid-cols-1 gap-2">
                             <div>
                               <label
-                                className={`text-xs mb-1 block ${
-                                  isDarkMode ? "text-gray-400" : "text-gray-500"
-                                }`}
+                                className={`text-xs mb-1 block text-[var(--text-muted)]`}
                               >
                                 Purchase Price *
                               </label>
@@ -1607,19 +1518,13 @@ const SingleProductPage = () => {
                                   );
                                   setIndividualSerials(newSerials);
                                 }}
-                                className={`w-full px-2 py-1 border rounded text-sm ${
-                                  isDarkMode
-                                    ? "bg-gray-700 border-gray-600 text-white"
-                                    : "bg-white border-gray-300 text-gray-900"
-                                }`}
+                                className={`w-full px-2 py-1 border rounded text-sm bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                                 required={useIndividualSerials}
                               />
                             </div>
                             <div>
                               <label
-                                className={`text-xs mb-1 block ${
-                                  isDarkMode ? "text-gray-400" : "text-gray-500"
-                                }`}
+                                className={`text-xs mb-1 block text-[var(--text-muted)]`}
                               >
                                 Wholesale Price *
                               </label>
@@ -1634,19 +1539,13 @@ const SingleProductPage = () => {
                                   );
                                   setIndividualSerials(newSerials);
                                 }}
-                                className={`w-full px-2 py-1 border rounded text-sm ${
-                                  isDarkMode
-                                    ? "bg-gray-700 border-gray-600 text-white"
-                                    : "bg-white border-gray-300 text-gray-900"
-                                }`}
+                                className={`w-full px-2 py-1 border rounded text-sm bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                                 required={useIndividualSerials}
                               />
                             </div>
                             <div>
                               <label
-                                className={`text-xs mb-1 block ${
-                                  isDarkMode ? "text-gray-400" : "text-gray-500"
-                                }`}
+                                className={`text-xs mb-1 block text-[var(--text-muted)]`}
                               >
                                 Retail Price *
                               </label>
@@ -1661,11 +1560,7 @@ const SingleProductPage = () => {
                                   );
                                   setIndividualSerials(newSerials);
                                 }}
-                                className={`w-full px-2 py-1 border rounded text-sm ${
-                                  isDarkMode
-                                    ? "bg-gray-700 border-gray-600 text-white"
-                                    : "bg-white border-gray-300 text-gray-900"
-                                }`}
+                                className={`w-full px-2 py-1 border rounded text-sm bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                                 required={useIndividualSerials}
                               />
                             </div>
@@ -1675,9 +1570,7 @@ const SingleProductPage = () => {
                     ))}
                   </div>
                   <div
-                    className={`mt-3 text-sm ${
-                      isDarkMode ? "text-gray-400" : "text-gray-500"
-                    }`}
+                    className={`mt-3 text-sm text-[var(--text-muted)]`}
                   >
                     <p>✓ Serial numbers are required for serialized products</p>
                     <p>
@@ -1696,20 +1589,14 @@ const SingleProductPage = () => {
               {/* Specification */}
               <div>
                 <label
-                  className={`block text-sm font-medium mb-1 ${
-                    isDarkMode ? "text-gray-300" : "text-gray-700"
-                  }`}
+                  className={`block text-sm font-medium mb-1 text-[var(--text)]`}
                 >
                   Specification
                 </label>
                 <input
                   type="text"
                   name="specification"
-                  className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                    isDarkMode
-                      ? "bg-gray-700 border-gray-600 text-white"
-                      : "bg-white border-gray-300 text-gray-900"
-                  }`}
+                  className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                   defaultValue={editingProduct?.specification || ""}
                 />
               </div>
@@ -1717,20 +1604,14 @@ const SingleProductPage = () => {
               {/* Description */}
               <div>
                 <label
-                  className={`block text-sm font-medium mb-1 ${
-                    isDarkMode ? "text-gray-300" : "text-gray-700"
-                  }`}
+                  className={`block text-sm font-medium mb-1 text-[var(--text)]`}
                 >
                   Description
                 </label>
                 <textarea
                   name="description"
                   rows={3}
-                  className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                    isDarkMode
-                      ? "bg-gray-700 border-gray-600 text-white"
-                      : "bg-white border-gray-300 text-gray-900"
-                  }`}
+                  className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                   defaultValue={editingProduct?.description || ""}
                 />
               </div>
@@ -1751,17 +1632,13 @@ const SingleProductPage = () => {
                   setIndividualSerials([]);
                   setProductSearchTerm("");
                 }}
-                className={`px-4 py-2 border rounded-lg hover:bg-gray-50 cursor-pointer ${
-                  isDarkMode
-                    ? "border-gray-600 text-white hover:bg-gray-700"
-                    : "border-gray-300 text-gray-900 hover:bg-gray-100"
-                }`}
+                className={`px-4 py-2 border rounded-lg hover:bg-gray-50 cursor-pointer border-[var(--border)] text-[var(--text)] hover:bg-[var(--bg-muted)]`}
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 cursor-pointer"
+                className="px-4 py-2 bg-[var(--accent)] text-white rounded-lg hover:bg-[var(--accent)] cursor-pointer"
               >
                 Update Product
               </button>
@@ -1774,92 +1651,58 @@ const SingleProductPage = () => {
 
   return (
     <ProviderWrapper>
-      <div
-        className={`${getContentMargin()} p-6 min-h-full border rounded-xl shadow-2xl transition-all duration-300 mt-12 ${
-          isDarkMode
-            ? "bg-gray-800/50 border-gray-700"
-            : "bg-white/50 border-gray-200"
-        }`}
-      >
-        {/* Header */}
-        <div className="mb-6">
-          <div className="flex items-center gap-4 mb-4">
-            <button
-              onClick={() => router.push("/product")}
-              className={`p-2 rounded-lg transition-colors ${
-                isDarkMode ? "hover:bg-gray-700" : "hover:bg-gray-100"
-              }`}
-            >
-              <ArrowLeft className="w-5 h-5 cursor-pointer" />
-            </button>
-            <div>
-              <h1 className="text-2xl font-bold flex items-center gap-2">
-                <Package className="w-6 h-6" />
-                {product.name}
-              </h1>
-              <p className="mt-1 text-gray-600 dark:text-gray-400">
-                ID: {product.productCode}
-              </p>
-            </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex justify-between items-center">
-            <div className="flex items-center gap-4">
-              <span
-                className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-medium ${stockStatus.bg} ${stockStatus.color}`}
+      <ModulePage>
+        <PageHeader
+          title={product.name}
+          description={`Code: ${product.productCode || product.id}`}
+          actions={
+            <div className="flex flex-wrap items-center gap-2 print:hidden">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => router.push("/product")}
               >
-                {product.quantity < 10 && <AlertTriangle className="w-4 h-4" />}
-                {stockStatus.status}
-              </span>
-              {product.useIndividualSerials && (
-                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
-                  <CheckCircle className="w-4 h-4" />
-                  {product.useIndividualSerials ? (
-                    <>
-                      {getWarrantyCount("Yes")}/{product.quantity} under
-                      warranty
-                    </>
-                  ) : (
-                    "All under warranty"
-                  )}
-                </span>
-              )}
-            </div>
-            <div className="flex gap-2">
-              <button
-                onClick={handleEdit}
-                className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
-              >
-                <Edit className="w-4 h-4" />
-                Edit Product
-              </button>
-              {/* UPDATED: Changed to Mark as Unavailable */}
-              <button
+                <ArrowLeft className="h-4 w-4" />
+                Back
+              </Button>
+              <Button size="sm" onClick={handleEdit}>
+                <Edit className="h-4 w-4" />
+                Edit
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
                 onClick={handleMarkUnavailable}
                 disabled={product.status === "Unavailable"}
-                className={`px-4 py-2 rounded-lg flex items-center gap-2 transition-colors ${
-                  product.status === "Unavailable"
-                    ? "bg-gray-400 cursor-not-allowed"
-                    : "bg-orange-500 hover:bg-orange-600 text-white"
-                }`}
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="h-4 w-4" />
                 {product.status === "Unavailable"
                   ? "Unavailable"
-                  : "Mark as Unavailable"}
-              </button>
+                  : "Mark Unavailable"}
+              </Button>
             </div>
-          </div>
+          }
+        />
+
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <Badge tone={stockStatus.tone}>{stockStatus.status}</Badge>
+          {product.status ? (
+            <Badge tone={statusTone(product.status)}>
+              {formatStatusLabel(product.status)}
+            </Badge>
+          ) : null}
+          {product.useIndividualSerials ? (
+            <Badge tone="success">
+              {getWarrantyCount("Yes")}/{product.quantity} under warranty
+            </Badge>
+          ) : null}
         </div>
 
         {/* Navigation Tabs */}
         <div
-          className={`mb-6 border-b ${
-            isDarkMode ? "border-gray-700" : "border-gray-200"
-          }`}
+          className={`mb-6 border-b border-[var(--border)]`}
         >
-          <nav className="flex space-x-8">
+          <nav className="flex flex-wrap gap-x-6 gap-y-1 print:hidden">
             {[
               { id: "overview", name: "Overview", icon: Package },
               { id: "sales", name: "Sales", icon: TrendingUp },
@@ -1874,8 +1717,8 @@ const SingleProductPage = () => {
                   onClick={() => setActiveTab(tab.id)}
                   className={`py-2 px-1 border-b-2 font-medium text-sm flex items-center gap-2 transition-colors cursor-pointer ${
                     activeTab === tab.id
-                      ? "border-blue-500 text-blue-600 dark:text-blue-400"
-                      : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300"
+                      ? "border-[var(--accent)] text-[var(--accent)] "
+                      : "border-transparent text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border)]"
                   }`}
                 >
                   <Icon className="w-4 h-4" />
@@ -1894,11 +1737,7 @@ const SingleProductPage = () => {
               {/* Main Product Information */}
               <div className="col-span-2">
                 <div
-                  className={`rounded-lg shadow-sm border overflow-hidden ${
-                    isDarkMode
-                      ? "bg-gray-800/50 border-gray-700"
-                      : "bg-white/50 border-gray-200"
-                  }`}
+                  className="ui-surface overflow-hidden border border-[var(--border)] bg-[var(--surface)]"
                 >
                   <div className="p-4">
                     <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
@@ -1908,28 +1747,28 @@ const SingleProductPage = () => {
                     {/* Product Information */}
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-sm font-medium text-gray-500 mb-1 dark:text-gray-400">
+                        <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                           Product Code
                         </label>
-                        <p className="text-lg font-semibold dark:text-white">
+                        <p className="text-lg font-semibold text-[var(--text)]">
                           {product.productCode || product.id}
                         </p>
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-gray-500 mb-1 dark:text-gray-400">
+                        <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                           Product Name
                         </label>
-                        <p className="text-lg font-semibold dark:text-white">
+                        <p className="text-lg font-semibold text-[var(--text)]">
                           {product.name}
                         </p>
                       </div>
 
                       {product.specification && (
                         <div className="col-span-2">
-                          <label className="block text-sm font-medium text-gray-500 mb-1 dark:text-gray-400">
+                          <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                             Specification
                           </label>
-                          <p className="text-lg dark:text-white">
+                          <p className="text-lg text-[var(--text)]">
                             {product.specification}
                           </p>
                         </div>
@@ -1937,50 +1776,48 @@ const SingleProductPage = () => {
 
                       {product.description && (
                         <div className="col-span-2">
-                          <label className="block text-sm font-medium text-gray-500 mb-1 dark:text-gray-400">
+                          <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                             Description
                           </label>
-                          <p className="text-lg dark:text-white">
+                          <p className="text-lg text-[var(--text)]">
                             {product.description}
                           </p>
                         </div>
                       )}
 
                       <div className="col-span-2">
-                        <label className="block text-sm font-medium text-gray-500 mb-1 dark:text-gray-400">
+                        <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                           Stock
                         </label>
-                        <p className="text-lg font-mono dark:text-white">
+                        <p className="text-lg font-mono text-[var(--text)]">
                           {product.quantity} units
                         </p>
                       </div>
 
                       <div>
-                        <label className="block text-sm font-medium text-gray-500 mb-1 dark:text-gray-400">
+                        <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                           Tracking Type
                         </label>
-                        <span
-                          className={`inline-flex px-2.5 py-1 rounded-lg text-xs font-medium ${
-                            product.useIndividualSerials
-                              ? "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300"
-                              : "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300"
-                          }`}
+                        <Badge
+                          tone={
+                            product.useIndividualSerials ? "accent" : "neutral"
+                          }
                         >
                           {product.useIndividualSerials ? "Serialized" : "Bulk"}
-                        </span>
+                        </Badge>
                       </div>
 
                       <div>
-                        <label className="block text-sm font-medium text-gray-500 mb-1 dark:text-gray-400">
+                        <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                           Product Type
                         </label>
-                        <p className="text-lg dark:text-white">
+                        <p className="text-lg text-[var(--text)]">
                           {productTypeDisplay}
                         </p>
                       </div>
 
                       {/* Supplier Information */}
-                      <div className="col-span-2 mt-4 pt-4 border-t dark:border-gray-700 border-gray-200">
+                      <div className="col-span-2 mt-4 pt-4 border-t border-[var(--border)]">
                         <h3 className="text-lg font-bold mb-3 flex items-center gap-2">
                           {product.useIndividualSerials ? (
                             <>
@@ -2003,11 +1840,7 @@ const SingleProductPage = () => {
                                 <div className="overflow-x-auto">
                                   <table className="w-full">
                                     <thead
-                                      className={`border-b ${
-                                        isDarkMode
-                                          ? "border-gray-700"
-                                          : "border-gray-200"
-                                      }`}
+                                      className={`border-b border-[var(--border)]`}
                                     >
                                       <tr>
                                         <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider">
@@ -2036,11 +1869,11 @@ const SingleProductPage = () => {
                                         </th>
                                       </tr>
                                     </thead>
-                                    <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+                                    <tbody className="divide-y divide-[var(--border)]">
                                       {product.productSerials.map((serial) => (
                                         <tr
                                           key={serial.id}
-                                          className="hover:bg-gray-50 dark:hover:bg-gray-800"
+                                          className="hover:bg-[var(--bg-muted)]"
                                         >
                                           <td className="px-4 py-3 whitespace-nowrap text-sm font-mono">
                                             {serial.serial || "-"}
@@ -2115,58 +1948,58 @@ const SingleProductPage = () => {
                                 </div>
 
                                 {/* Summary */}
-                                <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
-                                  <h4 className="font-medium mb-3 dark:text-white">
+                                <div className="pt-4 border-t border-[var(--border)]">
+                                  <h4 className="font-medium mb-3 text-[var(--text)]">
                                     Summary
                                   </h4>
                                   <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
                                     <div className="text-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                                      <div className="text-2xl font-bold text-gray-800 dark:text-white">
+                                      <div className="text-2xl font-bold text-[var(--text)]">
                                         {getSerialStatusCount("Available")}
                                       </div>
-                                      <div className="text-sm text-gray-600 dark:text-gray-400">
+                                      <div className="text-sm text-[var(--text-muted)]">
                                         Available
                                       </div>
                                     </div>
                                     <div className="text-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                                      <div className="text-2xl font-bold text-gray-800 dark:text-white">
+                                      <div className="text-2xl font-bold text-[var(--text)]">
                                         {getSerialStatusCount("Sold")}
                                       </div>
-                                      <div className="text-sm text-gray-600 dark:text-gray-400">
+                                      <div className="text-sm text-[var(--text-muted)]">
                                         Sold
                                       </div>
                                     </div>
                                     <div className="text-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                                      <div className="text-2xl font-bold text-gray-800 dark:text-white">
+                                      <div className="text-2xl font-bold text-[var(--text)]">
                                         {getWarrantyCount("Yes")}
                                       </div>
-                                      <div className="text-sm text-gray-600 dark:text-gray-400">
+                                      <div className="text-sm text-[var(--text-muted)]">
                                         With Warranty
                                       </div>
                                     </div>
                                     <div className="text-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                                      <div className="text-2xl font-bold text-gray-800 dark:text-white">
+                                      <div className="text-2xl font-bold text-[var(--text)]">
                                         {getWarrantyCount("No")}
                                       </div>
-                                      <div className="text-sm text-gray-600 dark:text-gray-400">
+                                      <div className="text-sm text-[var(--text-muted)]">
                                         No Warranty
                                       </div>
                                     </div>
                                     <div className="text-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                                      <div className="text-2xl font-bold text-gray-800 dark:text-white">
+                                      <div className="text-2xl font-bold text-[var(--text)]">
                                         {product.productSerials?.filter(
                                           (s) => s.supplier?.name
                                         ).length || 0}
                                       </div>
-                                      <div className="text-sm text-gray-600 dark:text-gray-400">
+                                      <div className="text-sm text-[var(--text-muted)]">
                                         With Supplier
                                       </div>
                                     </div>
                                     <div className="text-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                                      <div className="text-2xl font-bold text-gray-800 dark:text-white">
+                                      <div className="text-2xl font-bold text-[var(--text)]">
                                         {product.productSerials?.length || 0}
                                       </div>
-                                      <div className="text-sm text-gray-600 dark:text-gray-400">
+                                      <div className="text-sm text-[var(--text-muted)]">
                                         Total Serials
                                       </div>
                                     </div>
@@ -2174,7 +2007,7 @@ const SingleProductPage = () => {
                                 </div>
                               </>
                             ) : (
-                              <p className="text-gray-500 dark:text-gray-400 italic">
+                              <p className="text-[var(--text-muted)] italic">
                                 No serial numbers registered
                               </p>
                             )}
@@ -2182,16 +2015,16 @@ const SingleProductPage = () => {
                         ) : (
                           <div>
                             <div className="mb-4">
-                              <label className="block text-sm font-medium text-gray-500 mb-1 dark:text-gray-400">
+                              <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                                 Bulk Product
                               </label>
-                              <p className="text-lg dark:text-white">
+                              <p className="text-lg text-[var(--text)]">
                                 This product is tracked in bulk quantities
                                 without individual serial numbers.
                               </p>
                             </div>
                             <div>
-                              <label className="block text-sm font-medium text-gray-500 mb-1 dark:text-gray-400">
+                              <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                                 Stock Type
                               </label>
                               <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
@@ -2211,20 +2044,16 @@ const SingleProductPage = () => {
               <div className="space-y-6 h-fit">
                 {/* Category & Stock */}
                 <div
-                  className={`rounded-lg shadow-sm border ${
-                    isDarkMode
-                      ? "bg-gray-800/50 border-gray-700"
-                      : "bg-white/50 border-gray-200"
-                  }`}
+                  className="ui-surface border border-[var(--border)] bg-[var(--surface)]"
                 >
                   <div className="p-6">
-                    <h3 className="text-lg font-bold mb-4 flex items-center gap-2 dark:text-white">
+                    <h3 className="text-lg font-bold mb-4 flex items-center gap-2 text-[var(--text)]">
                       <Tag className="w-5 h-5" />
                       Classification & Stock
                     </h3>
                     <div className="space-y-4">
                       <div>
-                        <label className="block text-sm font-medium text-gray-500 mb-1 dark:text-gray-400">
+                        <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                           Category
                         </label>
                         <span className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 px-3 py-1 rounded-full text-sm font-medium">
@@ -2233,26 +2062,22 @@ const SingleProductPage = () => {
                       </div>
 
                       <div>
-                        <label className="block text-sm font-medium text-gray-500 mb-1 dark:text-gray-400">
+                        <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                           Stock Status
                         </label>
-                        <div className="flex items-center justify-between">
-                          <span className="text-2xl font-bold dark:text-white">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-2xl font-bold text-[var(--text)]">
                             {product.quantity} units
                           </span>
-                          <span
-                            className={`font-semibold ${stockStatus.color}`}
-                          >
-                            {stockStatus.status}
-                          </span>
+                          <Badge tone={stockStatus.tone}>{stockStatus.status}</Badge>
                         </div>
                       </div>
 
                       <div>
-                        <label className="block text-sm font-medium text-gray-500 mb-1 dark:text-gray-400">
+                        <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                           Created
                         </label>
-                        <p className="text-sm dark:text-white">
+                        <p className="text-sm text-[var(--text)]">
                           {product.createdAt
                             ? formatDate(product.createdAt)
                             : "N/A"}
@@ -2260,10 +2085,10 @@ const SingleProductPage = () => {
                       </div>
 
                       <div>
-                        <label className="block text-sm font-medium text-gray-500 mb-1 dark:text-gray-400">
+                        <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                           Last Updated
                         </label>
-                        <p className="text-sm dark:text-white">
+                        <p className="text-sm text-[var(--text)]">
                           {product.updatedAt
                             ? formatDate(product.updatedAt)
                             : "N/A"}
@@ -2274,11 +2099,7 @@ const SingleProductPage = () => {
                 </div>
                 {/* Pricing Information */}
                 <div
-                  className={`rounded-lg shadow-sm border ${
-                    isDarkMode
-                      ? "bg-gray-800/50 border-gray-700"
-                      : "bg-white/50 border-gray-200"
-                  }`}
+                  className="ui-surface border border-[var(--border)] bg-[var(--surface)]"
                 >
                   <div className="p-6">
                     <h2 className="text-xl font-bold mb-6 flex items-center gap-2">
@@ -2286,38 +2107,38 @@ const SingleProductPage = () => {
                       Pricing Information
                     </h2>
                     <div className="space-y-6">
-                      <div className="p-4 border rounded-lg dark:border-gray-700 border-gray-200">
-                        <label className="block text-sm font-medium text-gray-500 mb-2 dark:text-gray-400">
+                      <div className="p-4 border rounded-lg border-[var(--border)]">
+                        <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                           Price Range
                         </label>
                         <p className="text-2xl font-bold">
                           {priceRange.formatted}
                         </p>
-                        <p className="text-sm text-gray-500 mt-1 dark:text-gray-400">
+                        <p className="text-sm text-[var(--text-muted)] mt-1">
                           Retail Price Range
                         </p>
                       </div>
 
-                      <div className="p-4 border rounded-lg bg-blue-50 dark:bg-blue-900/20 dark:border-gray-700 border-gray-200">
-                        <label className="block text-sm font-medium text-gray-500 mb-2 dark:text-gray-400">
+                      <div className="p-4 border rounded-lg bg-blue-50 dark:bg-blue-900/20 border-[var(--border)]">
+                        <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                           Average Price
                         </label>
                         <p className="text-2xl font-bold text-blue-700 dark:text-blue-300">
                           {averagePrice}
                         </p>
-                        <p className="text-sm text-gray-500 mt-1 dark:text-gray-400">
+                        <p className="text-sm text-[var(--text-muted)] mt-1">
                           Average Retail Price
                         </p>
                       </div>
 
-                      <div className="p-4 border rounded-lg bg-green-50 dark:bg-green-900/20 dark:border-gray-700 border-gray-200">
-                        <label className="block text-sm font-medium text-gray-500 mb-2 dark:text-gray-400">
+                      <div className="p-4 border rounded-lg bg-green-50 dark:bg-green-900/20 border-[var(--border)]">
+                        <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                           Total Value
                         </label>
                         <p className="text-2xl font-bold text-green-700 dark:text-green-300">
                           ৳{product.quantity * priceRange.max}
                         </p>
-                        <p className="text-sm text-gray-500 mt-1 dark:text-gray-400">
+                        <p className="text-sm text-[var(--text-muted)] mt-1">
                           Current Stock Value
                         </p>
                       </div>
@@ -2332,14 +2153,10 @@ const SingleProductPage = () => {
         {/* Sales Tab */}
         {activeTab === "sales" && (
           <div
-            className={`rounded-lg shadow-sm border ${
-              isDarkMode
-                ? "bg-gray-800/50 border-gray-700"
-                : "bg-white/50 border-gray-200"
-            }`}
+            className="ui-surface border border-[var(--border)] bg-[var(--surface)]"
           >
             <div className="p-6">
-              <h2 className="text-xl font-bold mb-4 flex items-center gap-2 dark:text-white">
+              <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-[var(--text)]">
                 <TrendingUp className="w-5 h-5" />
                 Sales History
               </h2>
@@ -2351,14 +2168,10 @@ const SingleProductPage = () => {
         {/* Purchases Tab */}
         {activeTab === "purchases" && (
           <div
-            className={`rounded-lg shadow-sm border ${
-              isDarkMode
-                ? "bg-gray-800/50 border-gray-700"
-                : "bg-white/50 border-gray-200"
-            }`}
+            className="ui-surface border border-[var(--border)] bg-[var(--surface)]"
           >
             <div className="p-6">
-              <h2 className="text-xl font-bold mb-4 flex items-center gap-2 dark:text-white">
+              <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-[var(--text)]">
                 <ShoppingCart className="w-5 h-5" />
                 Purchase History
               </h2>
@@ -2370,14 +2183,10 @@ const SingleProductPage = () => {
         {/* Sales Returns Tab */}
         {activeTab === "returns" && (
           <div
-            className={`rounded-lg shadow-sm border ${
-              isDarkMode
-                ? "bg-gray-800/50 border-gray-700"
-                : "bg-white/50 border-gray-200"
-            }`}
+            className="ui-surface border border-[var(--border)] bg-[var(--surface)]"
           >
             <div className="p-6">
-              <h2 className="text-xl font-bold mb-4 flex items-center gap-2 dark:text-white">
+              <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-[var(--text)]">
                 <Undo2 className="w-5 h-5" />
                 Sales Return History
               </h2>
@@ -2389,14 +2198,10 @@ const SingleProductPage = () => {
         {/* Exchanges Tab */}
         {activeTab === "exchanges" && (
           <div
-            className={`rounded-lg shadow-sm border ${
-              isDarkMode
-                ? "bg-gray-800/50 border-gray-700"
-                : "bg-white/50 border-gray-200"
-            }`}
+            className="ui-surface border border-[var(--border)] bg-[var(--surface)]"
           >
             <div className="p-6">
-              <h2 className="text-xl font-bold mb-4 flex items-center gap-2 dark:text-white">
+              <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-[var(--text)]">
                 <ArrowLeftRight className="w-5 h-5" />
                 Exchange History
               </h2>
@@ -2409,16 +2214,14 @@ const SingleProductPage = () => {
         {showDeleteConfirm && (
           <div className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
             <div
-              className={`rounded-lg border max-w-md w-full ${
-                isDarkMode ? "bg-gray-800 border-gray-700" : "bg-white"
-              }`}
+              className={`rounded-lg border max-w-md w-full bg-[var(--surface)] border-[var(--border)]`}
             >
               <div className="p-6">
                 <div className="flex items-center gap-3 mb-4">
                   <div className="p-2 bg-orange-100 rounded-lg dark:bg-orange-900/20">
                     <Trash2 className="w-6 h-6 text-orange-500" />
                   </div>
-                  <h3 className="text-lg font-bold dark:text-white">
+                  <h3 className="text-lg font-bold text-[var(--text)]">
                     Mark Product as Unavailable
                   </h3>
                 </div>
@@ -2436,7 +2239,7 @@ const SingleProductPage = () => {
                       setShowDeleteConfirm(false);
                       setProductToDeleteName("");
                     }}
-                    className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 dark:border-gray-600 dark:text-white dark:hover:bg-gray-700"
+                    className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 dark:border-gray-600 text-[var(--text)] dark:hover:bg-gray-700"
                   >
                     Cancel
                   </button>
@@ -2459,12 +2262,10 @@ const SingleProductPage = () => {
         {showAddSupplierModal && (
           <div className="fixed inset-0 bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-[10001] p-4">
             <div
-              className={`rounded-lg border max-w-md w-full ${
-                isDarkMode ? "bg-gray-800 border-gray-700" : "bg-white"
-              }`}
+              className={`rounded-lg border max-w-md w-full bg-[var(--surface)] border-[var(--border)]`}
             >
               <div className="p-6">
-                <h2 className="text-xl font-bold mb-4 dark:text-white">
+                <h2 className="text-xl font-bold mb-4 text-[var(--text)]">
                   Add New Supplier
                 </h2>
                 <div className="space-y-4">
@@ -2478,11 +2279,7 @@ const SingleProductPage = () => {
                       onChange={(e) =>
                         setNewSupplier({ ...newSupplier, name: e.target.value })
                       }
-                      className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                        isDarkMode
-                          ? "bg-gray-700 border-gray-600 text-white"
-                          : "bg-white border-gray-300 text-gray-900"
-                      }`}
+                      className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                       placeholder="Enter supplier name"
                     />
                   </div>
@@ -2499,11 +2296,7 @@ const SingleProductPage = () => {
                           email: e.target.value,
                         })
                       }
-                      className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                        isDarkMode
-                          ? "bg-gray-700 border-gray-600 text-white"
-                          : "bg-white border-gray-300 text-gray-900"
-                      }`}
+                      className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                       placeholder="Enter email"
                     />
                   </div>
@@ -2520,11 +2313,7 @@ const SingleProductPage = () => {
                           phone: e.target.value,
                         })
                       }
-                      className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                        isDarkMode
-                          ? "bg-gray-700 border-gray-600 text-white"
-                          : "bg-white border-gray-300 text-gray-900"
-                      }`}
+                      className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                       placeholder="Enter phone number"
                     />
                   </div>
@@ -2541,11 +2330,7 @@ const SingleProductPage = () => {
                           address: e.target.value,
                         })
                       }
-                      className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${
-                        isDarkMode
-                          ? "bg-gray-700 border-gray-600 text-white"
-                          : "bg-white border-gray-300 text-gray-900"
-                      }`}
+                      className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                       placeholder="Enter address"
                     />
                   </div>
@@ -2561,17 +2346,13 @@ const SingleProductPage = () => {
                         address: "",
                       });
                     }}
-                    className={`px-4 py-2 border rounded-lg hover:bg-gray-50 cursor-pointer ${
-                      isDarkMode
-                        ? "border-gray-600 text-white hover:bg-gray-700"
-                        : "border-gray-300 text-gray-900 hover:bg-gray-100"
-                    }`}
+                    className={`px-4 py-2 border rounded-lg hover:bg-gray-50 cursor-pointer border-[var(--border)] text-[var(--text)] hover:bg-[var(--bg-muted)]`}
                   >
                     Cancel
                   </button>
                   <button
                     onClick={handleAddNewSupplier}
-                    className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 cursor-pointer"
+                    className="px-4 py-2 bg-[var(--accent)] text-white rounded-lg hover:bg-[var(--accent)] cursor-pointer"
                   >
                     Add Supplier
                   </button>
@@ -2585,11 +2366,7 @@ const SingleProductPage = () => {
         {showAlertModal && (
           <div className="fixed inset-0 flex backdrop-blur-sm items-center justify-center z-[10000] p-4">
             <div
-              className={`p-6 rounded-xl border w-full max-w-md transform transition-all duration-300 scale-100 ${
-                isDarkMode
-                  ? "bg-gray-900 border-gray-700"
-                  : "bg-white border-gray-200"
-              }`}
+              className={`p-6 rounded-xl border w-full max-w-md transform transition-all duration-300 scale-100 bg-[var(--surface)] border-[var(--border)]`}
               onClick={(e) => e.stopPropagation()}
             >
               <div
@@ -2598,16 +2375,14 @@ const SingleProductPage = () => {
                     ? "text-red-500"
                     : alertType === "success"
                     ? "text-green-500"
-                    : "text-blue-500"
+                    : "text-[var(--accent)]"
                 }`}
               >
                 <AlertCircle size={24} className="mr-3" />
                 <h3 className="text-lg font-bold capitalize">{alertType}</h3>
               </div>
               <p
-                className={`mb-6 ${
-                  isDarkMode ? "text-gray-300" : "text-gray-700"
-                }`}
+                className={`mb-6 text-[var(--text)]`}
               >
                 {alertMessage}
               </p>
@@ -2618,7 +2393,7 @@ const SingleProductPage = () => {
                     ? "bg-red-500 hover:bg-red-600"
                     : alertType === "success"
                     ? "bg-green-500 hover:bg-green-600"
-                    : "bg-blue-500 hover:bg-blue-600"
+                    : "bg-[var(--accent)] hover:bg-[var(--accent-hover)]"
                 } text-white`}
               >
                 OK
@@ -2626,7 +2401,7 @@ const SingleProductPage = () => {
             </div>
           </div>
         )}
-      </div>
+      </ModulePage>
     </ProviderWrapper>
   );
 };

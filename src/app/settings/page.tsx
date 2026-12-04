@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useAppSelector } from "@/app/redux";
+import { brand } from "@/lib/brand";
 import {
   User,
   Bell,
@@ -73,11 +74,22 @@ import type {
   Customer,
 } from "@/state/api";
 import ProviderWrapper from "../(components)/ProviderWrapper";
+import {
+  ModulePage,
+  PageHeader,
+  StatTile,
+  DataToolbar,
+  AppTable,
+  EmptyState,
+  LoadingBlock,
+  ErrorBlock,
+  PaginationBar,
+  Badge,
+  Select,
+  Button,
+} from "@/components/ui";
 
 const SettingsPage = () => {
-  const isSidebarCollapsed = useAppSelector(
-    (state) => (state as any).global?.isSidebarCollapsed ?? false
-  );
   const isDarkMode = useAppSelector(
     (state) => (state as any).global?.isDarkMode ?? false
   );
@@ -904,10 +916,6 @@ const SettingsPage = () => {
     showAlert("success", "Backup initiated successfully!");
   };
 
-  const getContentMargin = () => {
-    return isSidebarCollapsed ? "ml-0" : "ml-0";
-  };
-
   const tabs = [
     { id: "profile", label: "My Profile", icon: User },
     { id: "system", label: "System", icon: Settings },
@@ -917,81 +925,92 @@ const SettingsPage = () => {
 
   return (
     <ProviderWrapper>
-      <div
-        className={`${getContentMargin()} p-6 min-h-full border rounded-xl shadow-2xl transition-all duration-300 mt-12 ${
-          isDarkMode
-            ? "bg-gray-800/50 border-gray-700"
-            : "bg-white/50 border-gray-200"
-        }`}
-      >
-        {/* Header */}
-        <div className="mb-8">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between">
-            <div>
-              <h1 className="text-3xl font-bold flex items-center gap-3 mb-2">
-                <Settings className="w-8 h-8" />
-                Settings
-              </h1>
-              <p
-                className={`text-lg ${
-                  isDarkMode ? "text-gray-300" : "text-gray-600"
-                }`}
-              >
-                Manage your account and system preferences
-              </p>
+      <ModulePage>
+        <PageHeader
+          title="Settings"
+          description="Manage account and system preferences"
+          actions={
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={handleClearCache}>
+                <RefreshCw className="h-4 w-4" />
+                Clear cache
+              </Button>
+              <Button size="sm" onClick={handleRunBackup}>
+                <Database className="h-4 w-4" />
+                Run backup
+              </Button>
             </div>
+          }
+        />
 
-            {/* System Actions */}
-            <div className="flex gap-3 mt-4 md:mt-0">
-              <button
-                onClick={handleClearCache}
-                className={`px-4 py-2.5 rounded-lg flex items-center gap-2 transition-colors ${
-                  isDarkMode
-                    ? "bg-gray-800 hover:bg-gray-700 border border-gray-700"
-                    : "bg-white hover:bg-gray-100 border border-gray-200"
-                }`}
-              >
-                <RefreshCw className="w-4 h-4" />
-                Clear Cache
-              </button>
-              <button
-                onClick={handleRunBackup}
-                className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg flex items-center gap-2 transition-colors"
-              >
-                <Database className="w-4 h-4" />
-                Run Backup
-              </button>
-            </div>
+        {/* Inventory master data — primary IA strip, then account / theme below */}
+        <section className="ui-surface border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
+          <div className="mb-3">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+              Inventory master data
+            </h2>
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
+              Catalog and party references used across {brand.name}
+            </p>
           </div>
-        </div>
-        {/* Tabs */}
-        <div
-          className={`border-b mb-8 ${
-            isDarkMode ? "border-gray-700" : "border-gray-200"
-          }`}
-        >
-          <div className="flex space-x-8">
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {(
+              [
+                { id: "categories", label: "Categories", icon: Tag },
+                { id: "suppliers", label: "Suppliers", icon: Building },
+                { id: "customers", label: "Customers", icon: UserPlus },
+              ] as const
+            ).map(({ id, label, icon: Icon }) => {
+              const active =
+                activeTab === "inventory" && activeInventorySection === id;
               return (
                 <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`pb-4 px-1 border-b-2 font-medium transition-colors cursor-pointer flex items-center gap-2 ${
-                    activeTab === tab.id
-                      ? isDarkMode
-                        ? "border-blue-500 text-blue-400"
-                        : "border-blue-600 text-blue-600"
-                      : isDarkMode
-                      ? "border-transparent text-gray-400 hover:text-gray-300 hover:border-gray-500"
-                      : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("inventory");
+                    setActiveInventorySection(id);
+                  }}
+                  className={`flex items-center gap-2 rounded-[var(--radius)] border px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
+                    active
+                      ? "border-[var(--accent)] bg-[var(--accent-muted)] text-[var(--accent)]"
+                      : "border-[var(--border)] bg-[var(--bg-muted)] text-[var(--text)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
                   }`}
                 >
-                  <Icon className="w-5 h-5" />
-                  {tab.label}
+                  <Icon className="h-4 w-4 shrink-0" />
+                  {label}
                 </button>
               );
             })}
+          </div>
+        </section>
+
+        <div>
+          <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+            Account & preferences
+          </h2>
+          <div className="border-b border-[var(--border)]">
+            <div className="flex gap-1 overflow-x-auto">
+              {tabs.map((tab) => {
+                const Icon = tab.icon;
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium transition-colors cursor-pointer ${
+                      active
+                        ? "border-[var(--accent)] text-[var(--accent)]"
+                        : "border-transparent text-[var(--text-muted)] hover:text-[var(--text)]"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    <span className="hidden sm:inline">{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -1000,25 +1019,17 @@ const SettingsPage = () => {
           <div className="space-y-8">
             {/* Personal Information Card */}
             <div
-              className={`rounded-xl shadow-lg border ${
-                isDarkMode
-                  ? "bg-gray-800 border-gray-700"
-                  : "bg-white border-gray-200"
-              }`}
+              className="ui-surface border border-[var(--border)] bg-[var(--surface)]"
             >
               <div
-                className={`p-6 border-b ${
-                  isDarkMode ? "border-gray-700" : "border-gray-200"
-                }`}
+                className={`p-6 border-b border-[var(--border)]`}
               >
                 <h2 className="text-xl font-semibold flex items-center gap-2">
                   <User className="w-5 h-5" />
                   Personal Information
                 </h2>
                 <p
-                  className={`text-sm mt-1 ${
-                    isDarkMode ? "text-gray-400" : "text-gray-500"
-                  }`}
+                  className={`text-sm mt-1 text-[var(--text-muted)]`}
                 >
                   Update your personal details
                 </p>
@@ -1028,17 +1039,13 @@ const SettingsPage = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
                     <label
-                      className={`block text-sm font-medium mb-2 ${
-                        isDarkMode ? "text-gray-300" : "text-gray-700"
-                      }`}
+                      className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                     >
                       Full Name *
                     </label>
                     <div className="relative">
                       <User
-                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 ${
-                          isDarkMode ? "text-gray-500" : "text-gray-400"
-                        }`}
+                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[var(--text-subtle)]`}
                       />
                       <input
                         type="text"
@@ -1049,11 +1056,7 @@ const SettingsPage = () => {
                             name: e.target.value,
                           }))
                         }
-                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                          isDarkMode
-                            ? "bg-gray-700 border-gray-600 text-white"
-                            : "bg-white border-gray-300 text-gray-900"
-                        }`}
+                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                         placeholder="Enter your full name"
                       />
                     </div>
@@ -1061,17 +1064,13 @@ const SettingsPage = () => {
 
                   <div>
                     <label
-                      className={`block text-sm font-medium mb-2 ${
-                        isDarkMode ? "text-gray-300" : "text-gray-700"
-                      }`}
+                      className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                     >
                       Email Address *
                     </label>
                     <div className="relative">
                       <Mail
-                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 ${
-                          isDarkMode ? "text-gray-500" : "text-gray-400"
-                        }`}
+                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[var(--text-subtle)]`}
                       />
                       <input
                         type="email"
@@ -1082,11 +1081,7 @@ const SettingsPage = () => {
                             email: e.target.value,
                           }))
                         }
-                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                          isDarkMode
-                            ? "bg-gray-700 border-gray-600 text-white"
-                            : "bg-white border-gray-300 text-gray-900"
-                        }`}
+                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                         placeholder="Enter your email"
                       />
                     </div>
@@ -1094,17 +1089,13 @@ const SettingsPage = () => {
 
                   <div>
                     <label
-                      className={`block text-sm font-medium mb-2 ${
-                        isDarkMode ? "text-gray-300" : "text-gray-700"
-                      }`}
+                      className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                     >
                       Phone Number
                     </label>
                     <div className="relative">
                       <Phone
-                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 ${
-                          isDarkMode ? "text-gray-500" : "text-gray-400"
-                        }`}
+                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[var(--text-subtle)]`}
                       />
                       <input
                         type="tel"
@@ -1115,11 +1106,7 @@ const SettingsPage = () => {
                             phone: e.target.value,
                           }))
                         }
-                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                          isDarkMode
-                            ? "bg-gray-700 border-gray-600 text-white"
-                            : "bg-white border-gray-300 text-gray-900"
-                        }`}
+                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                         placeholder="Enter your phone number"
                       />
                     </div>
@@ -1127,17 +1114,13 @@ const SettingsPage = () => {
 
                   <div>
                     <label
-                      className={`block text-sm font-medium mb-2 ${
-                        isDarkMode ? "text-gray-300" : "text-gray-700"
-                      }`}
+                      className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                     >
                       Address
                     </label>
                     <div className="relative">
                       <MapPin
-                        className={`absolute left-3 top-3 w-5 h-5 ${
-                          isDarkMode ? "text-gray-500" : "text-gray-400"
-                        }`}
+                        className={`absolute left-3 top-3 w-5 h-5 text-[var(--text-subtle)]`}
                       />
                       <textarea
                         value={profileData.address}
@@ -1148,11 +1131,7 @@ const SettingsPage = () => {
                           }))
                         }
                         rows={3}
-                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                          isDarkMode
-                            ? "bg-gray-700 border-gray-600 text-white"
-                            : "bg-white border-gray-300 text-gray-900"
-                        }`}
+                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                         placeholder="Enter your address"
                       />
                     </div>
@@ -1163,25 +1142,17 @@ const SettingsPage = () => {
 
             {/* Change Password Card */}
             <div
-              className={`rounded-xl shadow-lg border ${
-                isDarkMode
-                  ? "bg-gray-800 border-gray-700"
-                  : "bg-white border-gray-200"
-              }`}
+              className="ui-surface border border-[var(--border)] bg-[var(--surface)]"
             >
               <div
-                className={`p-6 border-b ${
-                  isDarkMode ? "border-gray-700" : "border-gray-200"
-                }`}
+                className={`p-6 border-b border-[var(--border)]`}
               >
                 <h2 className="text-xl font-semibold flex items-center gap-2">
                   <Lock className="w-5 h-5" />
                   Change Password
                 </h2>
                 <p
-                  className={`text-sm mt-1 ${
-                    isDarkMode ? "text-gray-400" : "text-gray-500"
-                  }`}
+                  className={`text-sm mt-1 text-[var(--text-muted)]`}
                 >
                   Update your password for enhanced security
                 </p>
@@ -1191,17 +1162,13 @@ const SettingsPage = () => {
                 <div className="space-y-4 max-w-lg">
                   <div>
                     <label
-                      className={`block text-sm font-medium mb-2 ${
-                        isDarkMode ? "text-gray-300" : "text-gray-700"
-                      }`}
+                      className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                     >
                       Current Password
                     </label>
                     <div className="relative">
                       <Lock
-                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 ${
-                          isDarkMode ? "text-gray-500" : "text-gray-400"
-                        }`}
+                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[var(--text-subtle)]`}
                       />
                       <input
                         type={showPassword ? "text" : "password"}
@@ -1212,11 +1179,7 @@ const SettingsPage = () => {
                             currentPassword: e.target.value,
                           }))
                         }
-                        className={`w-full pl-10 pr-10 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                          isDarkMode
-                            ? "bg-gray-700 border-gray-600 text-white"
-                            : "bg-white border-gray-300 text-gray-900"
-                        }`}
+                        className={`w-full pl-10 pr-10 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                         placeholder="Enter current password"
                       />
                       <button
@@ -1226,15 +1189,11 @@ const SettingsPage = () => {
                       >
                         {showPassword ? (
                           <EyeOff
-                            className={`w-5 h-5 ${
-                              isDarkMode ? "text-gray-400" : "text-gray-500"
-                            }`}
+                            className={`w-5 h-5 text-[var(--text-muted)]`}
                           />
                         ) : (
                           <Eye
-                            className={`w-5 h-5 ${
-                              isDarkMode ? "text-gray-400" : "text-gray-500"
-                            }`}
+                            className={`w-5 h-5 text-[var(--text-muted)]`}
                           />
                         )}
                       </button>
@@ -1243,17 +1202,13 @@ const SettingsPage = () => {
 
                   <div>
                     <label
-                      className={`block text-sm font-medium mb-2 ${
-                        isDarkMode ? "text-gray-300" : "text-gray-700"
-                      }`}
+                      className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                     >
                       New Password
                     </label>
                     <div className="relative">
                       <Lock
-                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 ${
-                          isDarkMode ? "text-gray-500" : "text-gray-400"
-                        }`}
+                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[var(--text-subtle)]`}
                       />
                       <input
                         type={showPassword ? "text" : "password"}
@@ -1264,11 +1219,7 @@ const SettingsPage = () => {
                             newPassword: e.target.value,
                           }))
                         }
-                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                          isDarkMode
-                            ? "bg-gray-700 border-gray-600 text-white"
-                            : "bg-white border-gray-300 text-gray-900"
-                        }`}
+                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                         placeholder="Enter new password"
                       />
                     </div>
@@ -1276,17 +1227,13 @@ const SettingsPage = () => {
 
                   <div>
                     <label
-                      className={`block text-sm font-medium mb-2 ${
-                        isDarkMode ? "text-gray-300" : "text-gray-700"
-                      }`}
+                      className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                     >
                       Confirm New Password
                     </label>
                     <div className="relative">
                       <Lock
-                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 ${
-                          isDarkMode ? "text-gray-500" : "text-gray-400"
-                        }`}
+                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[var(--text-subtle)]`}
                       />
                       <input
                         type={showPassword ? "text" : "password"}
@@ -1297,11 +1244,7 @@ const SettingsPage = () => {
                             confirmPassword: e.target.value,
                           }))
                         }
-                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                          isDarkMode
-                            ? "bg-gray-700 border-gray-600 text-white"
-                            : "bg-white border-gray-300 text-gray-900"
-                        }`}
+                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                         placeholder="Confirm new password"
                       />
                     </div>
@@ -1316,16 +1259,12 @@ const SettingsPage = () => {
               </div>
 
               <div
-                className={`flex justify-end gap-3 p-6 border-t ${
-                  isDarkMode
-                    ? "bg-gray-800/50 border-gray-700"
-                    : "bg-gray-50 border-gray-200"
-                }`}
+                className={`flex justify-end gap-3 p-6 border-t bg-[var(--bg-muted)] border-[var(--border)]`}
               >
                 <button
                   onClick={handleSaveProfile}
                   disabled={isLoading}
-                  className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                  className="px-5 py-2.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                 >
                   <Save className="w-4 h-4" />
                   {isLoading ? "Saving..." : "Save Changes"}
@@ -1340,25 +1279,17 @@ const SettingsPage = () => {
           <div className="space-y-8">
             {/* Date & Time Settings */}
             <div
-              className={`rounded-xl shadow-lg border ${
-                isDarkMode
-                  ? "bg-gray-800 border-gray-700"
-                  : "bg-white border-gray-200"
-              }`}
+              className="ui-surface border border-[var(--border)] bg-[var(--surface)]"
             >
               <div
-                className={`p-6 border-b ${
-                  isDarkMode ? "border-gray-700" : "border-gray-200"
-                }`}
+                className={`p-6 border-b border-[var(--border)]`}
               >
                 <h2 className="text-xl font-semibold flex items-center gap-2">
                   <Clock className="w-5 h-5" />
                   Date & Time Settings
                 </h2>
                 <p
-                  className={`text-sm mt-1 ${
-                    isDarkMode ? "text-gray-400" : "text-gray-500"
-                  }`}
+                  className={`text-sm mt-1 text-[var(--text-muted)]`}
                 >
                   Configure date, time, and regional settings
                 </p>
@@ -1368,17 +1299,13 @@ const SettingsPage = () => {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   <div>
                     <label
-                      className={`block text-sm font-medium mb-2 ${
-                        isDarkMode ? "text-gray-300" : "text-gray-700"
-                      }`}
+                      className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                     >
                       Timezone *
                     </label>
                     <div className="relative">
                       <Globe
-                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 ${
-                          isDarkMode ? "text-gray-500" : "text-gray-400"
-                        }`}
+                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[var(--text-subtle)]`}
                       />
                       <select
                         value={systemSettings.timezone}
@@ -1388,11 +1315,7 @@ const SettingsPage = () => {
                             timezone: e.target.value,
                           }))
                         }
-                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                          isDarkMode
-                            ? "bg-gray-700 border-gray-600 text-white"
-                            : "bg-white border-gray-300 text-gray-900"
-                        }`}
+                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                       >
                         <option value="Asia/Dhaka">
                           Bangladesh Time (GMT+6)
@@ -1408,17 +1331,13 @@ const SettingsPage = () => {
 
                   <div>
                     <label
-                      className={`block text-sm font-medium mb-2 ${
-                        isDarkMode ? "text-gray-300" : "text-gray-700"
-                      }`}
+                      className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                     >
                       Date Format *
                     </label>
                     <div className="relative">
                       <Calendar
-                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 ${
-                          isDarkMode ? "text-gray-500" : "text-gray-400"
-                        }`}
+                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[var(--text-subtle)]`}
                       />
                       <select
                         value={systemSettings.dateFormat}
@@ -1428,11 +1347,7 @@ const SettingsPage = () => {
                             dateFormat: e.target.value,
                           }))
                         }
-                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                          isDarkMode
-                            ? "bg-gray-700 border-gray-600 text-white"
-                            : "bg-white border-gray-300 text-gray-900"
-                        }`}
+                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                       >
                         <option value="DD/MM/YYYY">DD/MM/YYYY</option>
                         <option value="MM/DD/YYYY">MM/DD/YYYY</option>
@@ -1443,17 +1358,13 @@ const SettingsPage = () => {
 
                   <div>
                     <label
-                      className={`block text-sm font-medium mb-2 ${
-                        isDarkMode ? "text-gray-300" : "text-gray-700"
-                      }`}
+                      className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                     >
                       Time Format *
                     </label>
                     <div className="relative">
                       <Clock
-                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 ${
-                          isDarkMode ? "text-gray-500" : "text-gray-400"
-                        }`}
+                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[var(--text-subtle)]`}
                       />
                       <select
                         value={systemSettings.timeFormat}
@@ -1463,11 +1374,7 @@ const SettingsPage = () => {
                             timeFormat: e.target.value,
                           }))
                         }
-                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                          isDarkMode
-                            ? "bg-gray-700 border-gray-600 text-white"
-                            : "bg-white border-gray-300 text-gray-900"
-                        }`}
+                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                       >
                         <option value="12h">12-hour format</option>
                         <option value="24h">24-hour format</option>
@@ -1480,25 +1387,17 @@ const SettingsPage = () => {
 
             {/* System Configuration */}
             <div
-              className={`rounded-xl shadow-lg border ${
-                isDarkMode
-                  ? "bg-gray-800 border-gray-700"
-                  : "bg-white border-gray-200"
-              }`}
+              className="ui-surface border border-[var(--border)] bg-[var(--surface)]"
             >
               <div
-                className={`p-6 border-b ${
-                  isDarkMode ? "border-gray-700" : "border-gray-200"
-                }`}
+                className={`p-6 border-b border-[var(--border)]`}
               >
                 <h2 className="text-xl font-semibold flex items-center gap-2">
                   <Database className="w-5 h-5" />
                   System Configuration
                 </h2>
                 <p
-                  className={`text-sm mt-1 ${
-                    isDarkMode ? "text-gray-400" : "text-gray-500"
-                  }`}
+                  className={`text-sm mt-1 text-[var(--text-muted)]`}
                 >
                   Advanced system settings and maintenance
                 </p>
@@ -1509,9 +1408,7 @@ const SettingsPage = () => {
                   {/* Backup Settings */}
                   <div>
                     <h3
-                      className={`font-medium text-lg mb-4 ${
-                        isDarkMode ? "text-gray-300" : "text-gray-900"
-                      }`}
+                      className={`font-medium text-lg mb-4 text-[var(--text)]`}
                     >
                       Backup Settings
                     </h3>
@@ -1519,16 +1416,12 @@ const SettingsPage = () => {
                       <div className="flex items-center justify-between">
                         <div>
                           <label
-                            className={`text-sm font-medium ${
-                              isDarkMode ? "text-gray-300" : "text-gray-700"
-                            }`}
+                            className={`text-sm font-medium text-[var(--text)]`}
                           >
                             Auto Backup
                           </label>
                           <p
-                            className={`text-sm ${
-                              isDarkMode ? "text-gray-500" : "text-gray-500"
-                            }`}
+                            className={`text-sm text-[var(--text-muted)]`}
                           >
                             Automatically backup database
                           </p>
@@ -1545,7 +1438,7 @@ const SettingsPage = () => {
                             }
                             className="sr-only peer"
                           />
-                          <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                          <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-[var(--accent-muted)] rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--accent)]"></div>
                         </label>
                       </div>
 
@@ -1553,9 +1446,7 @@ const SettingsPage = () => {
                         <>
                           <div>
                             <label
-                              className={`block text-sm font-medium mb-2 ${
-                                isDarkMode ? "text-gray-300" : "text-gray-700"
-                              }`}
+                              className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                             >
                               Backup Frequency
                             </label>
@@ -1567,11 +1458,7 @@ const SettingsPage = () => {
                                   backupFrequency: e.target.value,
                                 }))
                               }
-                              className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                                isDarkMode
-                                  ? "bg-gray-700 border-gray-600 text-white"
-                                  : "bg-white border-gray-300 text-gray-900"
-                              }`}
+                              className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                             >
                               <option value="daily">Daily</option>
                               <option value="weekly">Weekly</option>
@@ -1581,9 +1468,7 @@ const SettingsPage = () => {
 
                           <div>
                             <label
-                              className={`block text-sm font-medium mb-2 ${
-                                isDarkMode ? "text-gray-300" : "text-gray-700"
-                              }`}
+                              className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                             >
                               Data Retention (days)
                             </label>
@@ -1596,11 +1481,7 @@ const SettingsPage = () => {
                                   dataRetention: parseInt(e.target.value) || 0,
                                 }))
                               }
-                              className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                                isDarkMode
-                                  ? "bg-gray-700 border-gray-600 text-white"
-                                  : "bg-white border-gray-300 text-gray-900"
-                              }`}
+                              className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                             />
                           </div>
                         </>
@@ -1611,18 +1492,14 @@ const SettingsPage = () => {
                   {/* File Settings */}
                   <div>
                     <h3
-                      className={`font-medium text-lg mb-4 ${
-                        isDarkMode ? "text-gray-300" : "text-gray-900"
-                      }`}
+                      className={`font-medium text-lg mb-4 text-[var(--text)]`}
                     >
                       File Settings
                     </h3>
                     <div className="space-y-4">
                       <div>
                         <label
-                          className={`block text-sm font-medium mb-2 ${
-                            isDarkMode ? "text-gray-300" : "text-gray-700"
-                          }`}
+                          className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                         >
                           Maximum File Size (MB)
                         </label>
@@ -1635,11 +1512,7 @@ const SettingsPage = () => {
                               maxFileSize: parseInt(e.target.value) || 0,
                             }))
                           }
-                          className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                            isDarkMode
-                              ? "bg-gray-700 border-gray-600 text-white"
-                              : "bg-white border-gray-300 text-gray-900"
-                          }`}
+                          className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                         />
                       </div>
                     </div>
@@ -1648,9 +1521,7 @@ const SettingsPage = () => {
                   {/* Maintenance */}
                   <div>
                     <h3
-                      className={`font-medium text-lg mb-4 ${
-                        isDarkMode ? "text-gray-300" : "text-gray-900"
-                      }`}
+                      className={`font-medium text-lg mb-4 text-[var(--text)]`}
                     >
                       Maintenance
                     </h3>
@@ -1658,16 +1529,12 @@ const SettingsPage = () => {
                       <div className="flex items-center justify-between">
                         <div>
                           <label
-                            className={`text-sm font-medium ${
-                              isDarkMode ? "text-gray-300" : "text-gray-700"
-                            }`}
+                            className={`text-sm font-medium text-[var(--text)]`}
                           >
                             Maintenance Mode
                           </label>
                           <p
-                            className={`text-sm ${
-                              isDarkMode ? "text-gray-500" : "text-gray-500"
-                            }`}
+                            className={`text-sm text-[var(--text-muted)]`}
                           >
                             Put system in maintenance mode
                           </p>
@@ -1684,7 +1551,7 @@ const SettingsPage = () => {
                             }
                             className="sr-only peer"
                           />
-                          <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                          <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-[var(--accent-muted)] rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--accent)]"></div>
                         </label>
                       </div>
                     </div>
@@ -1693,16 +1560,12 @@ const SettingsPage = () => {
               </div>
 
               <div
-                className={`flex justify-end gap-3 p-6 border-t ${
-                  isDarkMode
-                    ? "border-gray-700 bg-gray-800"
-                    : "border-gray-200 bg-gray-50"
-                }`}
+                className={`flex justify-end gap-3 p-6 border-t border-[var(--border)] bg-[var(--bg-muted)]`}
               >
                 <button
                   onClick={handleSaveSystem}
                   disabled={isLoading}
-                  className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                  className="px-5 py-2.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                 >
                   <Save className="w-4 h-4" />
                   {isLoading ? "Saving..." : "Save Changes"}
@@ -1738,7 +1601,7 @@ const SettingsPage = () => {
                   >
                     <Users
                       className={`w-6 h-6 ${
-                        isDarkMode ? "text-blue-300" : "text-blue-600"
+                        isDarkMode ? "text-blue-300" : "text-[var(--accent)]"
                       }`}
                     />
                   </div>
@@ -1804,8 +1667,8 @@ const SettingsPage = () => {
               <div
                 className={`rounded-xl p-6 shadow-lg border ${
                   isDarkMode
-                    ? "bg-purple-900/30 border-purple-800 text-white"
-                    : "bg-purple-50 border-purple-200 text-purple-900"
+                    ? "bg-[var(--accent-muted)] border-[var(--accent)] text-white"
+                    : "bg-[var(--accent-muted)] border-[var(--accent)] text-[var(--accent)]"
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -1815,16 +1678,8 @@ const SettingsPage = () => {
                       {userStats?.stats?.adminUsers || 0}
                     </p>
                   </div>
-                  <div
-                    className={`p-3 rounded-lg ${
-                      isDarkMode ? "bg-purple-800/50" : "bg-purple-100"
-                    }`}
-                  >
-                    <Shield
-                      className={`w-6 h-6 ${
-                        isDarkMode ? "text-purple-300" : "text-purple-600"
-                      }`}
-                    />
+                  <div className="p-3 rounded-lg bg-[var(--accent-muted)]">
+                    <Shield className="w-6 h-6 text-[var(--accent)]" />
                   </div>
                 </div>
               </div>
@@ -1832,35 +1687,23 @@ const SettingsPage = () => {
 
             {/* Filters and Search */}
             <div
-              className={`rounded-xl shadow-lg border ${
-                isDarkMode
-                  ? "bg-gray-800 border-gray-700"
-                  : "bg-white border-gray-200"
-              }`}
+              className="ui-surface border border-[var(--border)] bg-[var(--surface)]"
             >
               <div
-                className={`p-6 ${
-                  isDarkMode ? "border-gray-700" : "border-gray-200"
-                }`}
+                className={`p-6 border-[var(--border)]`}
               >
                 <div className="flex flex-col md:flex-row gap-4">
                   <div className="flex-1">
                     <div className="relative">
                       <Search
-                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 ${
-                          isDarkMode ? "text-gray-500" : "text-gray-400"
-                        }`}
+                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[var(--text-subtle)]`}
                       />
                       <input
                         type="text"
                         placeholder="Search users by name, email, or ID..."
                         value={search}
                         onChange={(e) => handleSearchChange(e.target.value)}
-                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                          isDarkMode
-                            ? "bg-gray-700 border-gray-600 text-white"
-                            : "bg-white border-gray-300 text-gray-900"
-                        }`}
+                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                       />
                     </div>
                   </div>
@@ -1869,27 +1712,20 @@ const SettingsPage = () => {
                     <select
                       value={role}
                       onChange={(e) => setRole(e.target.value)}
-                      className={`px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                        isDarkMode
-                          ? "bg-gray-700 border-gray-600 text-white"
-                          : "bg-white border-gray-300 text-gray-900"
-                      }`}
+                      className={`px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                     >
                       <option value="all">All Roles</option>
-                      <option value="Admin">Admin</option>
-                      <option value="Manager">Manager</option>
-                      <option value="Sales">Sales</option>
-                      <option value="Inventory">Inventory</option>
+                      {(roles || []).map((r: { id: number; name: string }) => (
+                        <option key={r.id} value={r.name}>
+                          {r.name}
+                        </option>
+                      ))}
                     </select>
 
                     <select
                       value={status}
                       onChange={(e) => setStatus(e.target.value)}
-                      className={`px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                        isDarkMode
-                          ? "bg-gray-700 border-gray-600 text-white"
-                          : "bg-white border-gray-300 text-gray-900"
-                      }`}
+                      className={`px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                     >
                       <option value="all">All Status</option>
                       <option value="Active">Active</option>
@@ -1900,28 +1736,20 @@ const SettingsPage = () => {
                   <div className="flex gap-3">
                     <button
                       onClick={() => refetchUsers()}
-                      className={`px-4 py-3 border rounded-lg flex items-center gap-2 transition-colors ${
-                        isDarkMode
-                          ? "bg-gray-700 border-gray-600 hover:bg-gray-600"
-                          : "bg-white border-gray-300 hover:bg-gray-50"
-                      }`}
+                      className={`px-4 py-3 border rounded-lg flex items-center gap-2 transition-colors bg-[var(--bg-muted)] border-[var(--border)] hover:bg-[var(--border)]`}
                     >
                       <Filter className="w-4 h-4" />
                       Refresh
                     </button>
                     <button
-                      className={`px-4 py-3 border rounded-lg flex items-center gap-2 transition-colors ${
-                        isDarkMode
-                          ? "bg-gray-700 border-gray-600 hover:bg-gray-600"
-                          : "bg-white border-gray-300 hover:bg-gray-50"
-                      }`}
+                      className={`px-4 py-3 border rounded-lg flex items-center gap-2 transition-colors bg-[var(--bg-muted)] border-[var(--border)] hover:bg-[var(--border)]`}
                     >
                       <Download className="w-4 h-4" />
                       Export
                     </button>
                     <button
                       onClick={() => setShowNewUserModal(true)}
-                      className="px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg flex items-center gap-2 transition-colors"
+                      className="px-4 py-3 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white rounded-lg flex items-center gap-2 transition-colors"
                     >
                       <Plus className="w-4 h-4" />
                       New User
@@ -1933,11 +1761,7 @@ const SettingsPage = () => {
 
             {/* Users Table */}
             <div
-              className={`rounded-xl shadow-lg border overflow-hidden ${
-                isDarkMode
-                  ? "bg-gray-800 border-gray-700"
-                  : "bg-white border-gray-200"
-              }`}
+              className="ui-surface overflow-hidden border border-[var(--border)] bg-[var(--surface)]"
             >
               <div className="overflow-x-auto">
                 {usersLoading ? (
@@ -1948,9 +1772,7 @@ const SettingsPage = () => {
                   <>
                     <table className="w-full">
                       <thead
-                        className={`border-b ${
-                          isDarkMode ? "border-gray-700" : "border-gray-200"
-                        }`}
+                        className={`border-b border-[var(--border)]`}
                       >
                         <tr>
                           <th className="px-6 py-4 text-left text-sm font-semibold uppercase tracking-wider">
@@ -1977,18 +1799,12 @@ const SettingsPage = () => {
                         </tr>
                       </thead>
                       <tbody
-                        className={`divide-y ${
-                          isDarkMode ? "divide-gray-700" : "divide-gray-200"
-                        }`}
+                        className={`divide-y divide-[var(--border)]`}
                       >
                         {filteredUsers.map((user) => (
                           <tr
                             key={user.id}
-                            className={`hover:bg-opacity-50 ${
-                              isDarkMode
-                                ? "hover:bg-gray-700"
-                                : "hover:bg-gray-50"
-                            }`}
+                            className={`hover:bg-opacity-50 hover:bg-[var(--bg-muted)]`}
                           >
                             <td className="px-6 py-4 whitespace-nowrap">
                               <div className="text-sm font-medium">
@@ -2003,9 +1819,7 @@ const SettingsPage = () => {
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
                               <div
-                                className={`text-sm ${
-                                  isDarkMode ? "text-gray-300" : "text-gray-500"
-                                }`}
+                                className={`text-sm text-[var(--text-muted)]`}
                               >
                                 {user.email}
                               </div>
@@ -2013,11 +1827,11 @@ const SettingsPage = () => {
                             <td className="px-6 py-4 whitespace-nowrap">
                               <span
                                 className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                                  user.Roles?.name === "Admin"
+                                  /Admin/i.test(user.Roles?.name || "")
                                     ? "bg-red-100 text-red-800"
-                                    : user.Roles?.name === "Manager"
+                                    : /Manager/i.test(user.Roles?.name || "")
                                     ? "bg-yellow-100 text-yellow-800"
-                                    : user.Roles?.name === "Sales"
+                                    : /Sales/i.test(user.Roles?.name || "")
                                     ? "bg-blue-100 text-blue-800"
                                     : "bg-green-100 text-green-800"
                                 }`}
@@ -2049,9 +1863,7 @@ const SettingsPage = () => {
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
                               <div
-                                className={`text-sm ${
-                                  isDarkMode ? "text-gray-300" : "text-gray-500"
-                                }`}
+                                className={`text-sm text-[var(--text-muted)]`}
                               >
                                 {user.createdAt
                                   ? new Date(user.createdAt).toLocaleDateString(
@@ -2064,11 +1876,7 @@ const SettingsPage = () => {
                               <div className="flex items-center gap-2">
                                 <button
                                   onClick={() => handleEditUser(user)}
-                                  className={`p-2 rounded transition-colors ${
-                                    isDarkMode
-                                      ? "text-blue-400 hover:text-blue-300 hover:bg-gray-700"
-                                      : "text-blue-600 hover:text-blue-800 hover:bg-blue-50"
-                                  }`}
+                                  className={`p-2 rounded transition-colors text-[var(--accent)] hover:bg-[var(--accent-muted)]`}
                                 >
                                   <Edit className="w-4 h-4" />
                                 </button>
@@ -2078,9 +1886,7 @@ const SettingsPage = () => {
                                   className={`p-2 rounded transition-colors ${
                                     user.id === currentUser?.user?.id
                                       ? "text-gray-400 cursor-not-allowed"
-                                      : isDarkMode
-                                      ? "text-red-400 hover:text-red-300 hover:bg-gray-700"
-                                      : "text-red-600 hover:text-red-800 hover:bg-red-50"
+                                      : "text-[var(--danger)] hover:bg-[var(--danger-muted)]"
                                   }`}
                                 >
                                   <Trash2 className="w-4 h-4" />
@@ -2095,21 +1901,15 @@ const SettingsPage = () => {
                     {filteredUsers.length === 0 && (
                       <div className="text-center py-12">
                         <Users
-                          className={`w-16 h-16 mx-auto mb-4 ${
-                            isDarkMode ? "text-gray-600" : "text-gray-400"
-                          }`}
+                          className={`w-16 h-16 mx-auto mb-4 text-[var(--text-subtle)]`}
                         />
                         <h3
-                          className={`text-lg font-medium mb-2 ${
-                            isDarkMode ? "text-gray-300" : "text-gray-900"
-                          }`}
+                          className={`text-lg font-medium mb-2 text-[var(--text)]`}
                         >
                           {usersLoading ? "Loading users..." : "No users found"}
                         </h3>
                         <p
-                          className={`mb-6 ${
-                            isDarkMode ? "text-gray-400" : "text-gray-500"
-                          }`}
+                          className={`mb-6 text-[var(--text-muted)]`}
                         >
                           {search || role !== "all" || status !== "all"
                             ? "Try adjusting your search or filters"
@@ -2118,7 +1918,7 @@ const SettingsPage = () => {
                         {!search && role === "all" && status === "all" && (
                           <button
                             onClick={() => setShowNewUserModal(true)}
-                            className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-lg flex items-center gap-2 mx-auto"
+                            className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white px-5 py-2.5 rounded-lg flex items-center gap-2 mx-auto"
                           >
                             <Plus className="w-4 h-4" />
                             New User
@@ -2142,10 +1942,8 @@ const SettingsPage = () => {
                 onClick={() => setActiveInventorySection("categories")}
                 className={`px-4 py-2.5 rounded-lg flex items-center gap-2 transition-colors ${
                   activeInventorySection === "categories"
-                    ? "bg-blue-600 text-white"
-                    : isDarkMode
-                    ? "bg-gray-800 text-gray-300 hover:bg-gray-700"
-                    : "bg-white text-gray-700 hover:bg-gray-50 border"
+                    ? "bg-[var(--accent)] text-white"
+                    : "bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--bg-muted)] border border-[var(--border)]"
                 }`}
               >
                 <Tag className="w-4 h-4" />
@@ -2155,10 +1953,8 @@ const SettingsPage = () => {
                 onClick={() => setActiveInventorySection("suppliers")}
                 className={`px-4 py-2.5 rounded-lg flex items-center gap-2 transition-colors ${
                   activeInventorySection === "suppliers"
-                    ? "bg-blue-600 text-white"
-                    : isDarkMode
-                    ? "bg-gray-800 text-gray-300 hover:bg-gray-700"
-                    : "bg-white text-gray-700 hover:bg-gray-50 border"
+                    ? "bg-[var(--accent)] text-white"
+                    : "bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--bg-muted)] border border-[var(--border)]"
                 }`}
               >
                 <Building className="w-4 h-4" />
@@ -2168,10 +1964,8 @@ const SettingsPage = () => {
                 onClick={() => setActiveInventorySection("customers")}
                 className={`px-4 py-2.5 rounded-lg flex items-center gap-2 transition-colors ${
                   activeInventorySection === "customers"
-                    ? "bg-blue-600 text-white"
-                    : isDarkMode
-                    ? "bg-gray-800 text-gray-300 hover:bg-gray-700"
-                    : "bg-white text-gray-700 hover:bg-gray-50 border"
+                    ? "bg-[var(--accent)] text-white"
+                    : "bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--bg-muted)] border border-[var(--border)]"
                 }`}
               >
                 <UserPlus className="w-4 h-4" />
@@ -2181,10 +1975,8 @@ const SettingsPage = () => {
                 onClick={() => setActiveInventorySection("roles")}
                 className={`px-4 py-2.5 rounded-lg flex items-center gap-2 transition-colors ${
                   activeInventorySection === "roles"
-                    ? "bg-blue-600 text-white"
-                    : isDarkMode
-                    ? "bg-gray-800 text-gray-300 hover:bg-gray-700"
-                    : "bg-white text-gray-700 hover:bg-gray-50 border"
+                    ? "bg-[var(--accent)] text-white"
+                    : "bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--bg-muted)] border border-[var(--border)]"
                 }`}
               >
                 <Shield className="w-4 h-4" />
@@ -2195,11 +1987,7 @@ const SettingsPage = () => {
             {/* Categories Management */}
             {activeInventorySection === "categories" && (
               <div
-                className={`rounded-xl shadow-lg border ${
-                  isDarkMode
-                    ? "bg-gray-800 border-gray-700"
-                    : "bg-white border-gray-200"
-                }`}
+                className="ui-surface border border-[var(--border)] bg-[var(--surface)]"
               >
                 <div className="p-6 border-b flex justify-between items-center">
                   <div>
@@ -2208,16 +1996,14 @@ const SettingsPage = () => {
                       Categories Management
                     </h3>
                     <p
-                      className={`text-sm mt-1 ${
-                        isDarkMode ? "text-gray-400" : "text-gray-500"
-                      }`}
+                      className={`text-sm mt-1 text-[var(--text-muted)]`}
                     >
                       Manage product categories
                     </p>
                   </div>
                   <button
                     onClick={() => handleOpenCategoryModal()}
-                    className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg flex items-center gap-2 transition-colors"
+                    className="px-4 py-2.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white rounded-lg flex items-center gap-2 transition-colors"
                   >
                     <Plus className="w-4 h-4" />
                     New Category
@@ -2228,20 +2014,14 @@ const SettingsPage = () => {
                   <div className="mb-6">
                     <div className="relative">
                       <Search
-                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 ${
-                          isDarkMode ? "text-gray-500" : "text-gray-400"
-                        }`}
+                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[var(--text-subtle)]`}
                       />
                       <input
                         type="text"
                         placeholder="Search categories..."
                         value={categorySearch}
                         onChange={(e) => setCategorySearch(e.target.value)}
-                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                          isDarkMode
-                            ? "bg-gray-700 border-gray-600 text-white"
-                            : "bg-white border-gray-300 text-gray-900"
-                        }`}
+                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                       />
                     </div>
                   </div>
@@ -2249,9 +2029,7 @@ const SettingsPage = () => {
                   <div className="overflow-x-auto">
                     <table className="w-full">
                       <thead
-                        className={`border-b ${
-                          isDarkMode ? "border-gray-700" : "border-gray-200"
-                        }`}
+                        className={`border-b border-[var(--border)]`}
                       >
                         <tr>
                           <th className="px-6 py-4 text-left text-sm font-semibold uppercase tracking-wider">
@@ -2266,18 +2044,12 @@ const SettingsPage = () => {
                         </tr>
                       </thead>
                       <tbody
-                        className={`divide-y ${
-                          isDarkMode ? "divide-gray-700" : "divide-gray-200"
-                        }`}
+                        className={`divide-y divide-[var(--border)]`}
                       >
                         {filteredCategories.map((category) => (
                           <tr
                             key={category.id}
-                            className={`hover:bg-opacity-50 ${
-                              isDarkMode
-                                ? "hover:bg-gray-700"
-                                : "hover:bg-gray-50"
-                            }`}
+                            className={`hover:bg-opacity-50 hover:bg-[var(--bg-muted)]`}
                           >
                             <td className="px-6 py-4 whitespace-nowrap">
                               <div className="text-sm font-medium">
@@ -2295,11 +2067,7 @@ const SettingsPage = () => {
                                   onClick={() =>
                                     handleOpenCategoryModal(category)
                                   }
-                                  className={`p-2 rounded transition-colors ${
-                                    isDarkMode
-                                      ? "text-blue-400 hover:text-blue-300 hover:bg-gray-700"
-                                      : "text-blue-600 hover:text-blue-800 hover:bg-blue-50"
-                                  }`}
+                                  className={`p-2 rounded transition-colors text-[var(--accent)] hover:bg-[var(--accent-muted)]`}
                                 >
                                   <Edit className="w-4 h-4" />
                                 </button>
@@ -2307,11 +2075,7 @@ const SettingsPage = () => {
                                   onClick={() =>
                                     handleDeleteCategory(category.id)
                                   }
-                                  className={`p-2 rounded transition-colors ${
-                                    isDarkMode
-                                      ? "text-red-400 hover:text-red-300 hover:bg-gray-700"
-                                      : "text-red-600 hover:text-red-800 hover:bg-red-50"
-                                  }`}
+                                  className={`p-2 rounded transition-colors text-[var(--danger)] hover:bg-[var(--danger-muted)]`}
                                 >
                                   <Trash2 className="w-4 h-4" />
                                 </button>
@@ -2325,21 +2089,15 @@ const SettingsPage = () => {
                     {filteredCategories.length === 0 && (
                       <div className="text-center py-12">
                         <Tag
-                          className={`w-16 h-16 mx-auto mb-4 ${
-                            isDarkMode ? "text-gray-600" : "text-gray-400"
-                          }`}
+                          className={`w-16 h-16 mx-auto mb-4 text-[var(--text-subtle)]`}
                         />
                         <h3
-                          className={`text-lg font-medium mb-2 ${
-                            isDarkMode ? "text-gray-300" : "text-gray-900"
-                          }`}
+                          className={`text-lg font-medium mb-2 text-[var(--text)]`}
                         >
                           No categories found
                         </h3>
                         <p
-                          className={`mb-6 ${
-                            isDarkMode ? "text-gray-400" : "text-gray-500"
-                          }`}
+                          className={`mb-6 text-[var(--text-muted)]`}
                         >
                           {categorySearch
                             ? "Try adjusting your search"
@@ -2355,11 +2113,7 @@ const SettingsPage = () => {
             {/* Suppliers Management */}
             {activeInventorySection === "suppliers" && (
               <div
-                className={`rounded-xl shadow-lg border ${
-                  isDarkMode
-                    ? "bg-gray-800 border-gray-700"
-                    : "bg-white border-gray-200"
-                }`}
+                className="ui-surface border border-[var(--border)] bg-[var(--surface)]"
               >
                 <div className="p-6 border-b flex justify-between items-center">
                   <div>
@@ -2368,16 +2122,14 @@ const SettingsPage = () => {
                       Suppliers Management
                     </h3>
                     <p
-                      className={`text-sm mt-1 ${
-                        isDarkMode ? "text-gray-400" : "text-gray-500"
-                      }`}
+                      className={`text-sm mt-1 text-[var(--text-muted)]`}
                     >
                       Manage product suppliers
                     </p>
                   </div>
                   <button
                     onClick={() => handleOpenSupplierModal()}
-                    className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg flex items-center gap-2 transition-colors"
+                    className="px-4 py-2.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white rounded-lg flex items-center gap-2 transition-colors"
                   >
                     <Plus className="w-4 h-4" />
                     New Supplier
@@ -2388,20 +2140,14 @@ const SettingsPage = () => {
                   <div className="mb-6">
                     <div className="relative">
                       <Search
-                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 ${
-                          isDarkMode ? "text-gray-500" : "text-gray-400"
-                        }`}
+                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[var(--text-subtle)]`}
                       />
                       <input
                         type="text"
                         placeholder="Search suppliers..."
                         value={supplierSearch}
                         onChange={(e) => setSupplierSearch(e.target.value)}
-                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                          isDarkMode
-                            ? "bg-gray-700 border-gray-600 text-white"
-                            : "bg-white border-gray-300 text-gray-900"
-                        }`}
+                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                       />
                     </div>
                   </div>
@@ -2409,9 +2155,7 @@ const SettingsPage = () => {
                   <div className="overflow-x-auto">
                     <table className="w-full">
                       <thead
-                        className={`border-b ${
-                          isDarkMode ? "border-gray-700" : "border-gray-200"
-                        }`}
+                        className={`border-b border-[var(--border)]`}
                       >
                         <tr>
                           <th className="px-6 py-4 text-left text-sm font-semibold uppercase tracking-wider">
@@ -2432,18 +2176,12 @@ const SettingsPage = () => {
                         </tr>
                       </thead>
                       <tbody
-                        className={`divide-y ${
-                          isDarkMode ? "divide-gray-700" : "divide-gray-200"
-                        }`}
+                        className={`divide-y divide-[var(--border)]`}
                       >
                         {filteredSuppliers.map((supplier) => (
                           <tr
                             key={supplier.id}
-                            className={`hover:bg-opacity-50 ${
-                              isDarkMode
-                                ? "hover:bg-gray-700"
-                                : "hover:bg-gray-50"
-                            }`}
+                            className={`hover:bg-opacity-50 hover:bg-[var(--bg-muted)]`}
                           >
                             <td className="px-6 py-4 whitespace-nowrap">
                               <div className="text-sm font-medium">
@@ -2469,11 +2207,7 @@ const SettingsPage = () => {
                                   onClick={() =>
                                     handleOpenSupplierModal(supplier)
                                   }
-                                  className={`p-2 rounded transition-colors ${
-                                    isDarkMode
-                                      ? "text-blue-400 hover:text-blue-300 hover:bg-gray-700"
-                                      : "text-blue-600 hover:text-blue-800 hover:bg-blue-50"
-                                  }`}
+                                  className={`p-2 rounded transition-colors text-[var(--accent)] hover:bg-[var(--accent-muted)]`}
                                 >
                                   <Edit className="w-4 h-4" />
                                 </button>
@@ -2481,11 +2215,7 @@ const SettingsPage = () => {
                                   onClick={() =>
                                     handleDeleteSupplier(supplier.id)
                                   }
-                                  className={`p-2 rounded transition-colors ${
-                                    isDarkMode
-                                      ? "text-red-400 hover:text-red-300 hover:bg-gray-700"
-                                      : "text-red-600 hover:text-red-800 hover:bg-red-50"
-                                  }`}
+                                  className={`p-2 rounded transition-colors text-[var(--danger)] hover:bg-[var(--danger-muted)]`}
                                 >
                                   <Trash2 className="w-4 h-4" />
                                 </button>
@@ -2499,21 +2229,15 @@ const SettingsPage = () => {
                     {filteredSuppliers.length === 0 && (
                       <div className="text-center py-12">
                         <Building
-                          className={`w-16 h-16 mx-auto mb-4 ${
-                            isDarkMode ? "text-gray-600" : "text-gray-400"
-                          }`}
+                          className={`w-16 h-16 mx-auto mb-4 text-[var(--text-subtle)]`}
                         />
                         <h3
-                          className={`text-lg font-medium mb-2 ${
-                            isDarkMode ? "text-gray-300" : "text-gray-900"
-                          }`}
+                          className={`text-lg font-medium mb-2 text-[var(--text)]`}
                         >
                           No suppliers found
                         </h3>
                         <p
-                          className={`mb-6 ${
-                            isDarkMode ? "text-gray-400" : "text-gray-500"
-                          }`}
+                          className={`mb-6 text-[var(--text-muted)]`}
                         >
                           {supplierSearch
                             ? "Try adjusting your search"
@@ -2529,11 +2253,7 @@ const SettingsPage = () => {
             {/* Customers Management */}
             {activeInventorySection === "customers" && (
               <div
-                className={`rounded-xl shadow-lg border ${
-                  isDarkMode
-                    ? "bg-gray-800 border-gray-700"
-                    : "bg-white border-gray-200"
-                }`}
+                className="ui-surface border border-[var(--border)] bg-[var(--surface)]"
               >
                 <div className="p-6 border-b flex justify-between items-center">
                   <div>
@@ -2542,16 +2262,14 @@ const SettingsPage = () => {
                       Customers Management
                     </h3>
                     <p
-                      className={`text-sm mt-1 ${
-                        isDarkMode ? "text-gray-400" : "text-gray-500"
-                      }`}
+                      className={`text-sm mt-1 text-[var(--text-muted)]`}
                     >
                       Manage customers
                     </p>
                   </div>
                   <button
                     onClick={() => handleOpenCustomerModal()}
-                    className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg flex items-center gap-2 transition-colors"
+                    className="px-4 py-2.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white rounded-lg flex items-center gap-2 transition-colors"
                   >
                     <Plus className="w-4 h-4" />
                     New Customer
@@ -2562,20 +2280,14 @@ const SettingsPage = () => {
                   <div className="mb-6">
                     <div className="relative">
                       <Search
-                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 ${
-                          isDarkMode ? "text-gray-500" : "text-gray-400"
-                        }`}
+                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[var(--text-subtle)]`}
                       />
                       <input
                         type="text"
                         placeholder="Search customers..."
                         value={customerSearch}
                         onChange={(e) => setCustomerSearch(e.target.value)}
-                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                          isDarkMode
-                            ? "bg-gray-700 border-gray-600 text-white"
-                            : "bg-white border-gray-300 text-gray-900"
-                        }`}
+                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                       />
                     </div>
                   </div>
@@ -2583,9 +2295,7 @@ const SettingsPage = () => {
                   <div className="overflow-x-auto">
                     <table className="w-full">
                       <thead
-                        className={`border-b ${
-                          isDarkMode ? "border-gray-700" : "border-gray-200"
-                        }`}
+                        className={`border-b border-[var(--border)]`}
                       >
                         <tr>
                           <th className="px-6 py-4 text-left text-sm font-semibold uppercase tracking-wider">
@@ -2606,18 +2316,12 @@ const SettingsPage = () => {
                         </tr>
                       </thead>
                       <tbody
-                        className={`divide-y ${
-                          isDarkMode ? "divide-gray-700" : "divide-gray-200"
-                        }`}
+                        className={`divide-y divide-[var(--border)]`}
                       >
                         {filteredCustomers.map((customer) => (
                           <tr
                             key={customer.id}
-                            className={`hover:bg-opacity-50 ${
-                              isDarkMode
-                                ? "hover:bg-gray-700"
-                                : "hover:bg-gray-50"
-                            }`}
+                            className={`hover:bg-opacity-50 hover:bg-[var(--bg-muted)]`}
                           >
                             <td className="px-6 py-4 whitespace-nowrap">
                               <div className="text-sm font-medium">
@@ -2643,11 +2347,7 @@ const SettingsPage = () => {
                                   onClick={() =>
                                     handleOpenCustomerModal(customer)
                                   }
-                                  className={`p-2 rounded transition-colors ${
-                                    isDarkMode
-                                      ? "text-blue-400 hover:text-blue-300 hover:bg-gray-700"
-                                      : "text-blue-600 hover:text-blue-800 hover:bg-blue-50"
-                                  }`}
+                                  className={`p-2 rounded transition-colors text-[var(--accent)] hover:bg-[var(--accent-muted)]`}
                                 >
                                   <Edit className="w-4 h-4" />
                                 </button>
@@ -2655,11 +2355,7 @@ const SettingsPage = () => {
                                   onClick={() =>
                                     handleDeleteCustomer(customer.id)
                                   }
-                                  className={`p-2 rounded transition-colors ${
-                                    isDarkMode
-                                      ? "text-red-400 hover:text-red-300 hover:bg-gray-700"
-                                      : "text-red-600 hover:text-red-800 hover:bg-red-50"
-                                  }`}
+                                  className={`p-2 rounded transition-colors text-[var(--danger)] hover:bg-[var(--danger-muted)]`}
                                 >
                                   <Trash2 className="w-4 h-4" />
                                 </button>
@@ -2673,21 +2369,15 @@ const SettingsPage = () => {
                     {filteredCustomers.length === 0 && (
                       <div className="text-center py-12">
                         <UserPlus
-                          className={`w-16 h-16 mx-auto mb-4 ${
-                            isDarkMode ? "text-gray-600" : "text-gray-400"
-                          }`}
+                          className={`w-16 h-16 mx-auto mb-4 text-[var(--text-subtle)]`}
                         />
                         <h3
-                          className={`text-lg font-medium mb-2 ${
-                            isDarkMode ? "text-gray-300" : "text-gray-900"
-                          }`}
+                          className={`text-lg font-medium mb-2 text-[var(--text)]`}
                         >
                           No customers found
                         </h3>
                         <p
-                          className={`mb-6 ${
-                            isDarkMode ? "text-gray-400" : "text-gray-500"
-                          }`}
+                          className={`mb-6 text-[var(--text-muted)]`}
                         >
                           {customerSearch
                             ? "Try adjusting your search"
@@ -2703,11 +2393,7 @@ const SettingsPage = () => {
             {/* Roles Management */}
             {activeInventorySection === "roles" && (
               <div
-                className={`rounded-xl shadow-lg border ${
-                  isDarkMode
-                    ? "bg-gray-800 border-gray-700"
-                    : "bg-white border-gray-200"
-                }`}
+                className="ui-surface border border-[var(--border)] bg-[var(--surface)]"
               >
                 <div className="p-6 border-b flex justify-between items-center">
                   <div>
@@ -2716,16 +2402,14 @@ const SettingsPage = () => {
                       Roles Management
                     </h3>
                     <p
-                      className={`text-sm mt-1 ${
-                        isDarkMode ? "text-gray-400" : "text-gray-500"
-                      }`}
+                      className={`text-sm mt-1 text-[var(--text-muted)]`}
                     >
                       Manage user roles and permissions
                     </p>
                   </div>
                   <button
                     onClick={() => handleOpenRoleModal()}
-                    className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg flex items-center gap-2 transition-colors"
+                    className="px-4 py-2.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white rounded-lg flex items-center gap-2 transition-colors"
                   >
                     <Plus className="w-4 h-4" />
                     New Role
@@ -2736,20 +2420,14 @@ const SettingsPage = () => {
                   <div className="mb-6">
                     <div className="relative">
                       <Search
-                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 ${
-                          isDarkMode ? "text-gray-500" : "text-gray-400"
-                        }`}
+                        className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[var(--text-subtle)]`}
                       />
                       <input
                         type="text"
                         placeholder="Search roles..."
                         value={roleSearch}
                         onChange={(e) => setRoleSearch(e.target.value)}
-                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                          isDarkMode
-                            ? "bg-gray-700 border-gray-600 text-white"
-                            : "bg-white border-gray-300 text-gray-900"
-                        }`}
+                        className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                       />
                     </div>
                   </div>
@@ -2757,9 +2435,7 @@ const SettingsPage = () => {
                   <div className="overflow-x-auto">
                     <table className="w-full">
                       <thead
-                        className={`border-b ${
-                          isDarkMode ? "border-gray-700" : "border-gray-200"
-                        }`}
+                        className={`border-b border-[var(--border)]`}
                       >
                         <tr>
                           <th className="px-6 py-4 text-left text-sm font-semibold uppercase tracking-wider">
@@ -2774,9 +2450,7 @@ const SettingsPage = () => {
                         </tr>
                       </thead>
                       <tbody
-                        className={`divide-y ${
-                          isDarkMode ? "divide-gray-700" : "divide-gray-200"
-                        }`}
+                        className={`divide-y divide-[var(--border)]`}
                       >
                         {rolesLoading ? (
                           <tr>
@@ -2797,11 +2471,7 @@ const SettingsPage = () => {
                             .map((role) => (
                               <tr
                                 key={role.id}
-                                className={`hover:bg-opacity-50 ${
-                                  isDarkMode
-                                    ? "hover:bg-gray-700"
-                                    : "hover:bg-gray-50"
-                                }`}
+                                className={`hover:bg-opacity-50 hover:bg-[var(--bg-muted)]`}
                               >
                                 <td className="px-6 py-4 whitespace-nowrap">
                                   <div className="text-sm font-medium">
@@ -2821,9 +2491,7 @@ const SettingsPage = () => {
                                       className={`p-2 rounded transition-colors ${
                                         role.id === 1
                                           ? "text-gray-400 cursor-not-allowed"
-                                          : isDarkMode
-                                          ? "text-blue-400 hover:text-blue-300 hover:bg-gray-700"
-                                          : "text-blue-600 hover:text-blue-800 hover:bg-blue-50"
+                                          : "text-[var(--accent)] hover:bg-[var(--accent-muted)]"
                                       }`}
                                     >
                                       <Edit className="w-4 h-4" />
@@ -2834,9 +2502,7 @@ const SettingsPage = () => {
                                       className={`p-2 rounded transition-colors ${
                                         role.id === 1
                                           ? "text-gray-400 cursor-not-allowed"
-                                          : isDarkMode
-                                          ? "text-red-400 hover:text-red-300 hover:bg-gray-700"
-                                          : "text-red-600 hover:text-red-800 hover:bg-red-50"
+                                          : "text-[var(--danger)] hover:bg-[var(--danger-muted)]"
                                       }`}
                                     >
                                       <Trash2 className="w-4 h-4" />
@@ -2852,21 +2518,15 @@ const SettingsPage = () => {
                     {!rolesLoading && roles?.length === 0 && (
                       <div className="text-center py-12">
                         <Shield
-                          className={`w-16 h-16 mx-auto mb-4 ${
-                            isDarkMode ? "text-gray-600" : "text-gray-400"
-                          }`}
+                          className={`w-16 h-16 mx-auto mb-4 text-[var(--text-subtle)]`}
                         />
                         <h3
-                          className={`text-lg font-medium mb-2 ${
-                            isDarkMode ? "text-gray-300" : "text-gray-900"
-                          }`}
+                          className={`text-lg font-medium mb-2 text-[var(--text)]`}
                         >
                           No roles found
                         </h3>
                         <p
-                          className={`mb-6 ${
-                            isDarkMode ? "text-gray-400" : "text-gray-500"
-                          }`}
+                          className={`mb-6 text-[var(--text-muted)]`}
                         >
                           {roleSearch
                             ? "Try adjusting your search"
@@ -2885,28 +2545,18 @@ const SettingsPage = () => {
         {showNewUserModal && (
           <div className="fixed inset-0 flex items-center justify-center z-50 p-4 bg-black bg-opacity-50">
             <div
-              className={`rounded-xl border w-full max-w-md transform transition-all duration-300 ${
-                isDarkMode
-                  ? "bg-gray-800 border-gray-700"
-                  : "bg-white border-gray-200"
-              }`}
+              className={`rounded-xl border w-full max-w-md transform transition-all duration-300 bg-[var(--surface)] border-[var(--border)]`}
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex justify-between items-center p-6 border-b">
                 <h3
-                  className={`text-lg font-bold ${
-                    isDarkMode ? "text-white" : "text-gray-900"
-                  }`}
+                  className={`text-lg font-bold text-[var(--text)]`}
                 >
                   Create New User
                 </h3>
                 <button
                   onClick={() => setShowNewUserModal(false)}
-                  className={`p-1 rounded-full ${
-                    isDarkMode
-                      ? "text-gray-400 hover:text-gray-300 hover:bg-gray-700"
-                      : "text-gray-400 hover:text-gray-600 hover:bg-gray-100"
-                  }`}
+                  className={`p-1 rounded-full text-[var(--text-subtle)] hover:text-[var(--text)] hover:bg-[var(--bg-muted)]`}
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -2915,9 +2565,7 @@ const SettingsPage = () => {
               <div className="p-6 space-y-4">
                 <div>
                   <label
-                    className={`block text-sm font-medium mb-2 ${
-                      isDarkMode ? "text-gray-300" : "text-gray-700"
-                    }`}
+                    className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                   >
                     Full Name *
                   </label>
@@ -2930,20 +2578,14 @@ const SettingsPage = () => {
                         name: e.target.value,
                       }))
                     }
-                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                      isDarkMode
-                        ? "bg-gray-700 border-gray-600 text-white"
-                        : "bg-white border-gray-300 text-gray-900"
-                    }`}
+                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                     placeholder="Enter full name"
                   />
                 </div>
 
                 <div>
                   <label
-                    className={`block text-sm font-medium mb-2 ${
-                      isDarkMode ? "text-gray-300" : "text-gray-700"
-                    }`}
+                    className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                   >
                     Email Address *
                   </label>
@@ -2956,20 +2598,14 @@ const SettingsPage = () => {
                         email: e.target.value,
                       }))
                     }
-                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                      isDarkMode
-                        ? "bg-gray-700 border-gray-600 text-white"
-                        : "bg-white border-gray-300 text-gray-900"
-                    }`}
+                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                     placeholder="Enter email address"
                   />
                 </div>
 
                 <div>
                   <label
-                    className={`block text-sm font-medium mb-2 ${
-                      isDarkMode ? "text-gray-300" : "text-gray-700"
-                    }`}
+                    className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                   >
                     Password *
                   </label>
@@ -2983,11 +2619,7 @@ const SettingsPage = () => {
                           password: e.target.value,
                         }))
                       }
-                      className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                        isDarkMode
-                          ? "bg-gray-700 border-gray-600 text-white"
-                          : "bg-white border-gray-300 text-gray-900"
-                      }`}
+                      className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                       placeholder="Enter password"
                     />
                     <button
@@ -2997,15 +2629,11 @@ const SettingsPage = () => {
                     >
                       {showPassword ? (
                         <EyeOff
-                          className={`w-5 h-5 ${
-                            isDarkMode ? "text-gray-400" : "text-gray-500"
-                          }`}
+                          className={`w-5 h-5 text-[var(--text-muted)]`}
                         />
                       ) : (
                         <Eye
-                          className={`w-5 h-5 ${
-                            isDarkMode ? "text-gray-400" : "text-gray-500"
-                          }`}
+                          className={`w-5 h-5 text-[var(--text-muted)]`}
                         />
                       )}
                     </button>
@@ -3014,9 +2642,7 @@ const SettingsPage = () => {
 
                 <div>
                   <label
-                    className={`block text-sm font-medium mb-2 ${
-                      isDarkMode ? "text-gray-300" : "text-gray-700"
-                    }`}
+                    className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                   >
                     Confirm Password *
                   </label>
@@ -3029,11 +2655,7 @@ const SettingsPage = () => {
                         confirmPassword: e.target.value,
                       }))
                     }
-                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                      isDarkMode
-                        ? "bg-gray-700 border-gray-600 text-white"
-                        : "bg-white border-gray-300 text-gray-900"
-                    }`}
+                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                     placeholder="Confirm password"
                   />
                   {newUserData.password !== newUserData.confirmPassword && (
@@ -3045,9 +2667,7 @@ const SettingsPage = () => {
 
                 <div>
                   <label
-                    className={`block text-sm font-medium mb-2 ${
-                      isDarkMode ? "text-gray-300" : "text-gray-700"
-                    }`}
+                    className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                   >
                     Role *
                   </label>
@@ -3059,11 +2679,7 @@ const SettingsPage = () => {
                         role_id: parseInt(e.target.value),
                       }))
                     }
-                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                      isDarkMode
-                        ? "bg-gray-700 border-gray-600 text-white"
-                        : "bg-white border-gray-300 text-gray-900"
-                    }`}
+                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                   >
                     {rolesLoading ? (
                       <option value="">Loading roles...</option>
@@ -3083,9 +2699,7 @@ const SettingsPage = () => {
                 <div className="flex gap-4">
                   <div className="flex-1">
                     <label
-                      className={`block text-sm font-medium mb-2 ${
-                        isDarkMode ? "text-gray-300" : "text-gray-700"
-                      }`}
+                      className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                     >
                       Phone
                     </label>
@@ -3098,20 +2712,14 @@ const SettingsPage = () => {
                           phone: e.target.value,
                         }))
                       }
-                      className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                        isDarkMode
-                          ? "bg-gray-700 border-gray-600 text-white"
-                          : "bg-white border-gray-300 text-gray-900"
-                      }`}
+                      className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                       placeholder="Enter phone number"
                     />
                   </div>
 
                   <div className="flex-1">
                     <label
-                      className={`block text-sm font-medium mb-2 ${
-                        isDarkMode ? "text-gray-300" : "text-gray-700"
-                      }`}
+                      className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                     >
                       Status
                     </label>
@@ -3130,7 +2738,7 @@ const SettingsPage = () => {
                         />
                         <span
                           className={
-                            isDarkMode ? "text-gray-300" : "text-gray-700"
+                            "text-[var(--text)]"
                           }
                         >
                           Active
@@ -3150,7 +2758,7 @@ const SettingsPage = () => {
                         />
                         <span
                           className={
-                            isDarkMode ? "text-gray-300" : "text-gray-700"
+                            "text-[var(--text)]"
                           }
                         >
                           Inactive
@@ -3164,11 +2772,7 @@ const SettingsPage = () => {
               <div className="flex justify-end gap-3 p-6 border-t">
                 <button
                   onClick={() => setShowNewUserModal(false)}
-                  className={`px-4 py-2.5 border rounded-lg transition-colors ${
-                    isDarkMode
-                      ? "border-gray-600 hover:bg-gray-700"
-                      : "border-gray-300 hover:bg-gray-50"
-                  }`}
+                  className={`px-4 py-2.5 border rounded-lg transition-colors border-[var(--border)] hover:bg-[var(--bg-muted)]`}
                 >
                   Cancel
                 </button>
@@ -3182,7 +2786,7 @@ const SettingsPage = () => {
                     newUserData.password !== newUserData.confirmPassword ||
                     newUserData.password.length < 6
                   }
-                  className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-4 py-2.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isUserLoading ? "Creating..." : "Create User"}
                 </button>
@@ -3195,28 +2799,18 @@ const SettingsPage = () => {
         {showEditUserModal && editUserData && (
           <div className="fixed inset-0 flex items-center justify-center backdrop-blur-xs z-50 p-4">
             <div
-              className={`rounded-xl border w-full max-w-4xl transform transition-all duration-300 ${
-                isDarkMode
-                  ? "bg-gray-800 border-gray-700"
-                  : "bg-white border-gray-200"
-              }`}
+              className={`rounded-xl border w-full max-w-4xl transform transition-all duration-300 bg-[var(--surface)] border-[var(--border)]`}
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex justify-between items-center p-6 border-b">
                 <h3
-                  className={`text-lg font-bold ${
-                    isDarkMode ? "text-white" : "text-gray-900"
-                  }`}
+                  className={`text-lg font-bold text-[var(--text)]`}
                 >
                   Edit User & Permissions
                 </h3>
                 <button
                   onClick={() => setShowEditUserModal(false)}
-                  className={`p-1 rounded-full ${
-                    isDarkMode
-                      ? "text-gray-400 hover:text-gray-300 hover:bg-gray-700"
-                      : "text-gray-400 hover:text-gray-600 hover:bg-gray-100"
-                  }`}
+                  className={`p-1 rounded-full text-[var(--text-subtle)] hover:text-[var(--text)] hover:bg-[var(--bg-muted)]`}
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -3227,18 +2821,14 @@ const SettingsPage = () => {
                   {/* Basic Information Column */}
                   <div className="space-y-6">
                     <h4
-                      className={`text-lg font-semibold ${
-                        isDarkMode ? "text-gray-300" : "text-gray-900"
-                      }`}
+                      className={`text-lg font-semibold text-[var(--text)]`}
                     >
                       Basic Information
                     </h4>
 
                     <div>
                       <label
-                        className={`block text-sm font-medium mb-2 ${
-                          isDarkMode ? "text-gray-300" : "text-gray-700"
-                        }`}
+                        className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                       >
                         Full Name *
                       </label>
@@ -3250,19 +2840,13 @@ const SettingsPage = () => {
                             prev ? { ...prev, name: e.target.value } : null
                           )
                         }
-                        className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                          isDarkMode
-                            ? "bg-gray-700 border-gray-600 text-white"
-                            : "bg-white border-gray-300 text-gray-900"
-                        }`}
+                        className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                       />
                     </div>
 
                     <div>
                       <label
-                        className={`block text-sm font-medium mb-2 ${
-                          isDarkMode ? "text-gray-300" : "text-gray-700"
-                        }`}
+                        className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                       >
                         Email Address *
                       </label>
@@ -3274,19 +2858,13 @@ const SettingsPage = () => {
                             prev ? { ...prev, email: e.target.value } : null
                           )
                         }
-                        className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                          isDarkMode
-                            ? "bg-gray-700 border-gray-600 text-white"
-                            : "bg-white border-gray-300 text-gray-900"
-                        }`}
+                        className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                       />
                     </div>
 
                     <div>
                       <label
-                        className={`block text-sm font-medium mb-2 ${
-                          isDarkMode ? "text-gray-300" : "text-gray-700"
-                        }`}
+                        className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                       >
                         Role *
                       </label>
@@ -3298,11 +2876,7 @@ const SettingsPage = () => {
                             prev ? { ...prev, role_id: roleId } : null
                           );
                         }}
-                        className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                          isDarkMode
-                            ? "bg-gray-700 border-gray-600 text-white"
-                            : "bg-white border-gray-300 text-gray-900"
-                        }`}
+                        className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                       >
                         {rolesLoading ? (
                           <option value="">Loading roles...</option>
@@ -3321,9 +2895,7 @@ const SettingsPage = () => {
 
                     <div>
                       <label
-                        className={`block text-sm font-medium mb-3 ${
-                          isDarkMode ? "text-gray-300" : "text-gray-700"
-                        }`}
+                        className={`block text-sm font-medium mb-3 text-[var(--text)]`}
                       >
                         Status
                       </label>
@@ -3341,7 +2913,7 @@ const SettingsPage = () => {
                           />
                           <span
                             className={
-                              isDarkMode ? "text-gray-300" : "text-gray-700"
+                              "text-[var(--text)]"
                             }
                           >
                             Active
@@ -3360,7 +2932,7 @@ const SettingsPage = () => {
                           />
                           <span
                             className={
-                              isDarkMode ? "text-gray-300" : "text-gray-700"
+                              "text-[var(--text)]"
                             }
                           >
                             Inactive
@@ -3373,9 +2945,7 @@ const SettingsPage = () => {
                   {/* Permissions Column */}
                   <div className="space-y-6">
                     <h4
-                      className={`text-lg font-semibold ${
-                        isDarkMode ? "text-gray-300" : "text-gray-900"
-                      }`}
+                      className={`text-lg font-semibold text-[var(--text)]`}
                     >
                       Permissions & Access Control
                     </h4>
@@ -3383,9 +2953,7 @@ const SettingsPage = () => {
                     {/* Page Access */}
                     <div>
                       <h5
-                        className={`text-sm font-medium mb-3 ${
-                          isDarkMode ? "text-gray-400" : "text-gray-600"
-                        }`}
+                        className={`text-sm font-medium mb-3 text-[var(--text-muted)]`}
                       >
                         Page Access
                       </h5>
@@ -3408,7 +2976,7 @@ const SettingsPage = () => {
                             />
                             <span
                               className={
-                                isDarkMode ? "text-gray-300" : "text-gray-700"
+                                "text-[var(--text)]"
                               }
                             >
                               {page.name}
@@ -3421,9 +2989,7 @@ const SettingsPage = () => {
                     {/* Data Permissions */}
                     <div>
                       <h5
-                        className={`text-sm font-medium mb-3 ${
-                          isDarkMode ? "text-gray-400" : "text-gray-600"
-                        }`}
+                        className={`text-sm font-medium mb-3 text-[var(--text-muted)]`}
                       >
                         Data Permissions
                       </h5>
@@ -3435,7 +3001,7 @@ const SettingsPage = () => {
                           >
                             <span
                               className={
-                                isDarkMode ? "text-gray-300" : "text-gray-700"
+                                "text-[var(--text)]"
                               }
                             >
                               {permission.name}
@@ -3455,7 +3021,7 @@ const SettingsPage = () => {
                                 }}
                                 className="sr-only peer"
                               />
-                              <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                              <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-[var(--accent-muted)] rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--accent)]"></div>
                             </label>
                           </div>
                         ))}
@@ -3465,9 +3031,7 @@ const SettingsPage = () => {
                     {/* Preset Role Permissions */}
                     <div>
                       <h5
-                        className={`text-sm font-medium mb-3 ${
-                          isDarkMode ? "text-gray-400" : "text-gray-600"
-                        }`}
+                        className={`text-sm font-medium mb-3 text-[var(--text-muted)]`}
                       >
                         Role Presets
                       </h5>
@@ -3486,7 +3050,7 @@ const SettingsPage = () => {
                         </button>
                         <button
                           onClick={() => applyPreset("admin")}
-                          className="px-3 py-1.5 text-xs bg-purple-100 text-purple-800 rounded-lg hover:bg-purple-200 transition-colors"
+                          className="px-3 py-1.5 text-xs bg-[var(--accent-muted)] text-[var(--accent)] rounded-lg hover:opacity-80 transition-colors"
                         >
                           Admin Preset
                         </button>
@@ -3499,18 +3063,14 @@ const SettingsPage = () => {
               <div className="flex justify-end gap-3 p-6 border-t">
                 <button
                   onClick={() => setShowEditUserModal(false)}
-                  className={`px-4 py-2.5 border rounded-lg transition-colors ${
-                    isDarkMode
-                      ? "border-gray-600 hover:bg-gray-700"
-                      : "border-gray-300 hover:bg-gray-50"
-                  }`}
+                  className={`px-4 py-2.5 border rounded-lg transition-colors border-[var(--border)] hover:bg-[var(--bg-muted)]`}
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleUpdateUserWithPermissions}
                   disabled={isUserLoading}
-                  className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-4 py-2.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isUserLoading ? "Updating..." : "Update User & Permissions"}
                 </button>
@@ -3523,28 +3083,18 @@ const SettingsPage = () => {
         {showCategoryModal && (
           <div className="fixed inset-0 flex items-center justify-center z-50 p-4 bg-black bg-opacity-50">
             <div
-              className={`rounded-xl border w-full max-w-md transform transition-all duration-300 ${
-                isDarkMode
-                  ? "bg-gray-800 border-gray-700"
-                  : "bg-white border-gray-200"
-              }`}
+              className={`rounded-xl border w-full max-w-md transform transition-all duration-300 bg-[var(--surface)] border-[var(--border)]`}
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex justify-between items-center p-6 border-b">
                 <h3
-                  className={`text-lg font-bold ${
-                    isDarkMode ? "text-white" : "text-gray-900"
-                  }`}
+                  className={`text-lg font-bold text-[var(--text)]`}
                 >
                   {categoryForm.id > 0 ? "Edit Category" : "New Category"}
                 </h3>
                 <button
                   onClick={() => setShowCategoryModal(false)}
-                  className={`p-1 rounded-full ${
-                    isDarkMode
-                      ? "text-gray-400 hover:text-gray-300 hover:bg-gray-700"
-                      : "text-gray-400 hover:text-gray-600 hover:bg-gray-100"
-                  }`}
+                  className={`p-1 rounded-full text-[var(--text-subtle)] hover:text-[var(--text)] hover:bg-[var(--bg-muted)]`}
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -3553,9 +3103,7 @@ const SettingsPage = () => {
               <div className="p-6 space-y-4">
                 <div>
                   <label
-                    className={`block text-sm font-medium mb-2 ${
-                      isDarkMode ? "text-gray-300" : "text-gray-700"
-                    }`}
+                    className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                   >
                     Category Name *
                   </label>
@@ -3565,11 +3113,7 @@ const SettingsPage = () => {
                     onChange={(e) =>
                       setCategoryForm({ ...categoryForm, name: e.target.value })
                     }
-                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                      isDarkMode
-                        ? "bg-gray-700 border-gray-600 text-white"
-                        : "bg-white border-gray-300 text-gray-900"
-                    }`}
+                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                     placeholder="Enter category name"
                   />
                 </div>
@@ -3578,18 +3122,14 @@ const SettingsPage = () => {
               <div className="flex justify-end gap-3 p-6 border-t">
                 <button
                   onClick={() => setShowCategoryModal(false)}
-                  className={`px-4 py-2.5 border rounded-lg transition-colors ${
-                    isDarkMode
-                      ? "border-gray-600 hover:bg-gray-700"
-                      : "border-gray-300 hover:bg-gray-50"
-                  }`}
+                  className={`px-4 py-2.5 border rounded-lg transition-colors border-[var(--border)] hover:bg-[var(--bg-muted)]`}
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleSaveCategory}
                   disabled={!categoryForm.name.trim()}
-                  className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-4 py-2.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {categoryForm.id > 0 ? "Update" : "Create"}
                 </button>
@@ -3602,28 +3142,18 @@ const SettingsPage = () => {
         {showSupplierModal && (
           <div className="fixed inset-0 flex items-center justify-center z-50 p-4 bg-black bg-opacity-50">
             <div
-              className={`rounded-xl border w-full max-w-md transform transition-all duration-300 ${
-                isDarkMode
-                  ? "bg-gray-800 border-gray-700"
-                  : "bg-white border-gray-200"
-              }`}
+              className={`rounded-xl border w-full max-w-md transform transition-all duration-300 bg-[var(--surface)] border-[var(--border)]`}
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex justify-between items-center p-6 border-b">
                 <h3
-                  className={`text-lg font-bold ${
-                    isDarkMode ? "text-white" : "text-gray-900"
-                  }`}
+                  className={`text-lg font-bold text-[var(--text)]`}
                 >
                   {supplierForm.id > 0 ? "Edit Supplier" : "New Supplier"}
                 </h3>
                 <button
                   onClick={() => setShowSupplierModal(false)}
-                  className={`p-1 rounded-full ${
-                    isDarkMode
-                      ? "text-gray-400 hover:text-gray-300 hover:bg-gray-700"
-                      : "text-gray-400 hover:text-gray-600 hover:bg-gray-100"
-                  }`}
+                  className={`p-1 rounded-full text-[var(--text-subtle)] hover:text-[var(--text)] hover:bg-[var(--bg-muted)]`}
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -3632,9 +3162,7 @@ const SettingsPage = () => {
               <div className="p-6 space-y-4">
                 <div>
                   <label
-                    className={`block text-sm font-medium mb-2 ${
-                      isDarkMode ? "text-gray-300" : "text-gray-700"
-                    }`}
+                    className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                   >
                     Supplier Name *
                   </label>
@@ -3644,20 +3172,14 @@ const SettingsPage = () => {
                     onChange={(e) =>
                       setSupplierForm({ ...supplierForm, name: e.target.value })
                     }
-                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                      isDarkMode
-                        ? "bg-gray-700 border-gray-600 text-white"
-                        : "bg-white border-gray-300 text-gray-900"
-                    }`}
+                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                     placeholder="Enter supplier name"
                   />
                 </div>
 
                 <div>
                   <label
-                    className={`block text-sm font-medium mb-2 ${
-                      isDarkMode ? "text-gray-300" : "text-gray-700"
-                    }`}
+                    className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                   >
                     Phone *
                   </label>
@@ -3670,20 +3192,14 @@ const SettingsPage = () => {
                         phone: e.target.value,
                       })
                     }
-                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                      isDarkMode
-                        ? "bg-gray-700 border-gray-600 text-white"
-                        : "bg-white border-gray-300 text-gray-900"
-                    }`}
+                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                     placeholder="Enter phone number"
                   />
                 </div>
 
                 <div>
                   <label
-                    className={`block text-sm font-medium mb-2 ${
-                      isDarkMode ? "text-gray-300" : "text-gray-700"
-                    }`}
+                    className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                   >
                     Email
                   </label>
@@ -3696,20 +3212,14 @@ const SettingsPage = () => {
                         email: e.target.value,
                       })
                     }
-                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                      isDarkMode
-                        ? "bg-gray-700 border-gray-600 text-white"
-                        : "bg-white border-gray-300 text-gray-900"
-                    }`}
+                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                     placeholder="Enter email address"
                   />
                 </div>
 
                 <div>
                   <label
-                    className={`block text-sm font-medium mb-2 ${
-                      isDarkMode ? "text-gray-300" : "text-gray-700"
-                    }`}
+                    className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                   >
                     Address
                   </label>
@@ -3722,11 +3232,7 @@ const SettingsPage = () => {
                       })
                     }
                     rows={3}
-                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                      isDarkMode
-                        ? "bg-gray-700 border-gray-600 text-white"
-                        : "bg-white border-gray-300 text-gray-900"
-                    }`}
+                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                     placeholder="Enter address"
                   />
                 </div>
@@ -3735,11 +3241,7 @@ const SettingsPage = () => {
               <div className="flex justify-end gap-3 p-6 border-t">
                 <button
                   onClick={() => setShowSupplierModal(false)}
-                  className={`px-4 py-2.5 border rounded-lg transition-colors ${
-                    isDarkMode
-                      ? "border-gray-600 hover:bg-gray-700"
-                      : "border-gray-300 hover:bg-gray-50"
-                  }`}
+                  className={`px-4 py-2.5 border rounded-lg transition-colors border-[var(--border)] hover:bg-[var(--bg-muted)]`}
                 >
                   Cancel
                 </button>
@@ -3748,7 +3250,7 @@ const SettingsPage = () => {
                   disabled={
                     !supplierForm.name.trim() || !supplierForm.phone.trim()
                   }
-                  className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-4 py-2.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {supplierForm.id > 0 ? "Update" : "Create"}
                 </button>
@@ -3761,28 +3263,18 @@ const SettingsPage = () => {
         {showCustomerModal && (
           <div className="fixed inset-0 flex items-center justify-center z-50 p-4 bg-black bg-opacity-50">
             <div
-              className={`rounded-xl border w-full max-w-md transform transition-all duration-300 ${
-                isDarkMode
-                  ? "bg-gray-800 border-gray-700"
-                  : "bg-white border-gray-200"
-              }`}
+              className={`rounded-xl border w-full max-w-md transform transition-all duration-300 bg-[var(--surface)] border-[var(--border)]`}
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex justify-between items-center p-6 border-b">
                 <h3
-                  className={`text-lg font-bold ${
-                    isDarkMode ? "text-white" : "text-gray-900"
-                  }`}
+                  className={`text-lg font-bold text-[var(--text)]`}
                 >
                   {customerForm.id > 0 ? "Edit Customer" : "New Customer"}
                 </h3>
                 <button
                   onClick={() => setShowCustomerModal(false)}
-                  className={`p-1 rounded-full ${
-                    isDarkMode
-                      ? "text-gray-400 hover:text-gray-300 hover:bg-gray-700"
-                      : "text-gray-400 hover:text-gray-600 hover:bg-gray-100"
-                  }`}
+                  className={`p-1 rounded-full text-[var(--text-subtle)] hover:text-[var(--text)] hover:bg-[var(--bg-muted)]`}
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -3791,9 +3283,7 @@ const SettingsPage = () => {
               <div className="p-6 space-y-4">
                 <div>
                   <label
-                    className={`block text-sm font-medium mb-2 ${
-                      isDarkMode ? "text-gray-300" : "text-gray-700"
-                    }`}
+                    className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                   >
                     Customer Name *
                   </label>
@@ -3803,20 +3293,14 @@ const SettingsPage = () => {
                     onChange={(e) =>
                       setCustomerForm({ ...customerForm, name: e.target.value })
                     }
-                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                      isDarkMode
-                        ? "bg-gray-700 border-gray-600 text-white"
-                        : "bg-white border-gray-300 text-gray-900"
-                    }`}
+                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                     placeholder="Enter customer name"
                   />
                 </div>
 
                 <div>
                   <label
-                    className={`block text-sm font-medium mb-2 ${
-                      isDarkMode ? "text-gray-300" : "text-gray-700"
-                    }`}
+                    className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                   >
                     Phone *
                   </label>
@@ -3829,20 +3313,14 @@ const SettingsPage = () => {
                         phone: e.target.value,
                       })
                     }
-                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                      isDarkMode
-                        ? "bg-gray-700 border-gray-600 text-white"
-                        : "bg-white border-gray-300 text-gray-900"
-                    }`}
+                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                     placeholder="Enter phone number"
                   />
                 </div>
 
                 <div>
                   <label
-                    className={`block text-sm font-medium mb-2 ${
-                      isDarkMode ? "text-gray-300" : "text-gray-700"
-                    }`}
+                    className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                   >
                     Email
                   </label>
@@ -3855,20 +3333,14 @@ const SettingsPage = () => {
                         email: e.target.value,
                       })
                     }
-                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                      isDarkMode
-                        ? "bg-gray-700 border-gray-600 text-white"
-                        : "bg-white border-gray-300 text-gray-900"
-                    }`}
+                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                     placeholder="Enter email address"
                   />
                 </div>
 
                 <div>
                   <label
-                    className={`block text-sm font-medium mb-2 ${
-                      isDarkMode ? "text-gray-300" : "text-gray-700"
-                    }`}
+                    className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                   >
                     Address
                   </label>
@@ -3881,11 +3353,7 @@ const SettingsPage = () => {
                       })
                     }
                     rows={3}
-                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                      isDarkMode
-                        ? "bg-gray-700 border-gray-600 text-white"
-                        : "bg-white border-gray-300 text-gray-900"
-                    }`}
+                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                     placeholder="Enter address"
                   />
                 </div>
@@ -3894,11 +3362,7 @@ const SettingsPage = () => {
               <div className="flex justify-end gap-3 p-6 border-t">
                 <button
                   onClick={() => setShowCustomerModal(false)}
-                  className={`px-4 py-2.5 border rounded-lg transition-colors ${
-                    isDarkMode
-                      ? "border-gray-600 hover:bg-gray-700"
-                      : "border-gray-300 hover:bg-gray-50"
-                  }`}
+                  className={`px-4 py-2.5 border rounded-lg transition-colors border-[var(--border)] hover:bg-[var(--bg-muted)]`}
                 >
                   Cancel
                 </button>
@@ -3907,7 +3371,7 @@ const SettingsPage = () => {
                   disabled={
                     !customerForm.name.trim() || !customerForm.phone.trim()
                   }
-                  className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-4 py-2.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {customerForm.id > 0 ? "Update" : "Create"}
                 </button>
@@ -3920,28 +3384,18 @@ const SettingsPage = () => {
         {showRoleModal && (
           <div className="fixed inset-0 flex items-center justify-center z-50 p-4 bg-black bg-opacity-50">
             <div
-              className={`rounded-xl border w-full max-w-md transform transition-all duration-300 ${
-                isDarkMode
-                  ? "bg-gray-800 border-gray-700"
-                  : "bg-white border-gray-200"
-              }`}
+              className={`rounded-xl border w-full max-w-md transform transition-all duration-300 bg-[var(--surface)] border-[var(--border)]`}
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex justify-between items-center p-6 border-b">
                 <h3
-                  className={`text-lg font-bold ${
-                    isDarkMode ? "text-white" : "text-gray-900"
-                  }`}
+                  className={`text-lg font-bold text-[var(--text)]`}
                 >
                   {roleForm.id > 0 ? "Edit Role" : "New Role"}
                 </h3>
                 <button
                   onClick={() => setShowRoleModal(false)}
-                  className={`p-1 rounded-full ${
-                    isDarkMode
-                      ? "text-gray-400 hover:text-gray-300 hover:bg-gray-700"
-                      : "text-gray-400 hover:text-gray-600 hover:bg-gray-100"
-                  }`}
+                  className={`p-1 rounded-full text-[var(--text-subtle)] hover:text-[var(--text)] hover:bg-[var(--bg-muted)]`}
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -3950,9 +3404,7 @@ const SettingsPage = () => {
               <div className="p-6 space-y-4">
                 <div>
                   <label
-                    className={`block text-sm font-medium mb-2 ${
-                      isDarkMode ? "text-gray-300" : "text-gray-700"
-                    }`}
+                    className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                   >
                     Role Name *
                   </label>
@@ -3962,20 +3414,14 @@ const SettingsPage = () => {
                     onChange={(e) =>
                       setRoleForm({ ...roleForm, name: e.target.value })
                     }
-                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                      isDarkMode
-                        ? "bg-gray-700 border-gray-600 text-white"
-                        : "bg-white border-gray-300 text-gray-900"
-                    }`}
+                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                     placeholder="Enter role name (e.g., Manager, Sales)"
                   />
                 </div>
 
                 <div>
                   <label
-                    className={`block text-sm font-medium mb-2 ${
-                      isDarkMode ? "text-gray-300" : "text-gray-700"
-                    }`}
+                    className={`block text-sm font-medium mb-2 text-[var(--text)]`}
                   >
                     Description
                   </label>
@@ -3985,11 +3431,7 @@ const SettingsPage = () => {
                       setRoleForm({ ...roleForm, description: e.target.value })
                     }
                     rows={3}
-                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                      isDarkMode
-                        ? "bg-gray-700 border-gray-600 text-white"
-                        : "bg-white border-gray-300 text-gray-900"
-                    }`}
+                    className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface)] border-[var(--border)] text-[var(--text)]`}
                     placeholder="Enter role description (optional)"
                   />
                 </div>
@@ -3998,18 +3440,14 @@ const SettingsPage = () => {
               <div className="flex justify-end gap-3 p-6 border-t">
                 <button
                   onClick={() => setShowRoleModal(false)}
-                  className={`px-4 py-2.5 border rounded-lg transition-colors ${
-                    isDarkMode
-                      ? "border-gray-600 hover:bg-gray-700"
-                      : "border-gray-300 hover:bg-gray-50"
-                  }`}
+                  className={`px-4 py-2.5 border rounded-lg transition-colors border-[var(--border)] hover:bg-[var(--bg-muted)]`}
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleSaveRole}
                   disabled={!roleForm.name.trim()}
-                  className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-4 py-2.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {roleForm.id > 0 ? "Update" : "Create"}
                 </button>
@@ -4031,7 +3469,7 @@ const SettingsPage = () => {
                     ? "text-red-500"
                     : alertType === "success"
                     ? "text-green-500"
-                    : "text-blue-500"
+                    : "text-[var(--accent)]"
                 }`}
               >
                 <AlertCircle size={24} className="mr-3" />
@@ -4045,7 +3483,7 @@ const SettingsPage = () => {
                     ? "bg-red-500 hover:bg-red-600"
                     : alertType === "success"
                     ? "bg-green-500 hover:bg-green-600"
-                    : "bg-blue-500 hover:bg-blue-600"
+                    : "bg-[var(--accent)] hover:bg-[var(--accent-hover)]"
                 } text-white`}
               >
                 OK
@@ -4053,7 +3491,7 @@ const SettingsPage = () => {
             </div>
           </div>
         )}
-      </div>
+      </ModulePage>
     </ProviderWrapper>
   );
 };

@@ -27,6 +27,21 @@ import {
   useDeletePurchaseReturnMutation,
 } from "@/state/api";
 import ProviderWrapper from "../(components)/ProviderWrapper";
+import {
+  ModulePage,
+  PageHeader,
+  StatTile,
+  DataToolbar,
+  AppTable,
+  EmptyState,
+  LoadingBlock,
+  ErrorBlock,
+  PaginationBar,
+  Badge,
+  Select,
+  Button,
+} from "@/components/ui";
+import { statusTone, formatStatusLabel } from "@/lib/statusTone";
 
 interface PurchaseReturnItem {
   id: number;
@@ -144,386 +159,211 @@ const PurchaseReturnPage = () => {
   const currentPurchaseReturns = filteredPurchaseReturns.slice(indexOfFirstItem, indexOfLastItem);
   const totalPages = Math.ceil(filteredPurchaseReturns.length / itemsPerPage);
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "completed":
-        return "bg-green-100 text-green-800";
-      case "pending":
-        return "bg-yellow-100 text-yellow-800";
-      case "rejected":
-        return "bg-red-100 text-red-800";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
-  };
-
   if (isLoading) {
     return (
-      <div className={`${getContentMargin()} p-6 min-h-screen bg-gray-50 flex items-center justify-center`}>
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading purchase returns...</p>
-        </div>
-      </div>
+      <ProviderWrapper>
+        <LoadingBlock label="Loading purchase returns…" />
+      </ProviderWrapper>
     );
   }
 
   if (error) {
     return (
-      <div className={`${getContentMargin()} p-6 min-h-screen bg-gray-50 flex items-center justify-center`}>
-        <div className="text-center">
-          <Redo2 className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-red-800 mb-2">
-            Error Loading Purchase Returns
-          </h3>
-          <p className="text-red-600 mb-4">
-            Failed to load purchase returns. Please try again.
-          </p>
-          <button
-            onClick={refetch}
-            className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 mx-auto"
-          >
-            <RefreshCw className="w-4 h-4" />
-            Retry
-          </button>
-        </div>
-      </div>
+      <ProviderWrapper>
+        <ErrorBlock
+          title="Error loading purchase returns"
+          description="Failed to load purchase returns. Please try again."
+          onRetry={() => refetch()}
+        />
+      </ProviderWrapper>
     );
   }
 
   return (
     <ProviderWrapper>
-      <div className={`${getContentMargin()} p-6 min-h-full border rounded-xl shadow-2xl transition-all duration-300 mt-12`}>
-        {/* Header */}
-        <div className="mb-6">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between">
-            <div>
-              <h1 className="text-2xl font-bold flex items-center gap-2">
-                <Redo2 className="w-6 h-6" />
-                Purchase Returns
-              </h1>
-              <p className="mt-1">Manage your purchase return transactions</p>
-            </div>
-            {/* <button
-              onClick={handleNewReturn}
-              className="mt-4 md:mt-0 bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
+      <ModulePage>
+        <PageHeader
+          title="Purchase Returns"
+          description="Manage your purchase return transactions"
+        />
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <StatTile
+            label="Total Returns"
+            value={purchaseReturns.length}
+            icon={<Redo2 className="h-5 w-5" />}
+          />
+          <StatTile
+            label="Completed"
+            value={
+              purchaseReturns.filter((r) => r.status === "completed").length
+            }
+            icon={<Calendar className="h-5 w-5" />}
+          />
+          <StatTile
+            label="Pending"
+            value={purchaseReturns.filter((r) => r.status === "pending").length}
+            icon={<AlertTriangle className="h-5 w-5" />}
+          />
+          <StatTile
+            label="Total Amount"
+            value={`৳${purchaseReturns
+              .reduce((sum, returnItem) => sum + returnItem.total_amount, 0)
+              .toLocaleString()}`}
+            icon={<DollarSign className="h-5 w-5" />}
+          />
+        </div>
+
+        <DataToolbar
+          search={searchTerm}
+          onSearchChange={(v) => {
+            setSearchTerm(v);
+            setCurrentPage(1);
+          }}
+          searchPlaceholder="Search return number, supplier, or invoice…"
+          filters={
+            <Select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-40"
             >
-              <Plus className="w-4 h-4" />
-              New Return
-            </button> */}
-          </div>
-        </div>
+              <option value="all">All status</option>
+              <option value="completed">Completed</option>
+              <option value="pending">Pending</option>
+              <option value="rejected">Rejected</option>
+            </Select>
+          }
+        />
 
-        {/* Stats Cards */}
-<div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-  {/* Total Returns Card - Blue */}
-  <div className={`rounded-lg p-4 shadow-sm border transition-all duration-300 hover:shadow-md ${
-    isDarkMode
-      ? "bg-blue-900/30 border-blue-800 text-white"
-      : "bg-blue-50 border-blue-200 text-blue-900"
-  }`}>
-    <div className="flex items-center justify-between">
-      <div>
-        <p className="text-sm font-medium">Total Returns</p>
-        <p className="text-2xl font-bold mt-2">{purchaseReturns.length}</p>
-      </div>
-      <div className={`p-3 rounded-lg ${
-        isDarkMode ? "bg-blue-800/50" : "bg-blue-100"
-      }`}>
-        <Redo2 className={`w-6 h-6 ${
-          isDarkMode ? "text-blue-300" : "text-blue-600"
-        }`} />
-      </div>
-    </div>
-  </div>
-
-  {/* Completed Card - Green */}
-  <div className={`rounded-lg p-4 shadow-sm border transition-all duration-300 hover:shadow-md ${
-    isDarkMode
-      ? "bg-green-900/30 border-green-800 text-white"
-      : "bg-green-50 border-green-200 text-green-900"
-  }`}>
-    <div className="flex items-center justify-between">
-      <div>
-        <p className="text-sm font-medium">Completed</p>
-        <p className="text-2xl font-bold mt-2">
-          {purchaseReturns.filter(r => r.status === "completed").length}
-        </p>
-      </div>
-      <div className={`p-3 rounded-lg ${
-        isDarkMode ? "bg-green-800/50" : "bg-green-100"
-      }`}>
-        <Calendar className={`w-6 h-6 ${
-          isDarkMode ? "text-green-300" : "text-green-600"
-        }`} />
-      </div>
-    </div>
-  </div>
-
-  {/* Pending Card - Orange */}
-  <div className={`rounded-lg p-4 shadow-sm border transition-all duration-300 hover:shadow-md ${
-    isDarkMode
-      ? "bg-orange-900/30 border-orange-800 text-white"
-      : "bg-orange-50 border-orange-200 text-orange-900"
-  }`}>
-    <div className="flex items-center justify-between">
-      <div>
-        <p className="text-sm font-medium">Pending</p>
-        <p className="text-2xl font-bold mt-2">
-          {purchaseReturns.filter(r => r.status === "pending").length}
-        </p>
-      </div>
-      <div className={`p-3 rounded-lg ${
-        isDarkMode ? "bg-orange-800/50" : "bg-orange-100"
-      }`}>
-        <AlertTriangle className={`w-6 h-6 ${
-          isDarkMode ? "text-orange-300" : "text-orange-600"
-        }`} />
-      </div>
-    </div>
-  </div>
-
-  {/* Total Amount Card - Purple */}
-  <div className={`rounded-lg p-4 shadow-sm border transition-all duration-300 hover:shadow-md ${
-    isDarkMode
-      ? "bg-purple-900/30 border-purple-800 text-white"
-      : "bg-purple-50 border-purple-200 text-purple-900"
-  }`}>
-    <div className="flex items-center justify-between">
-      <div>
-        <p className="text-sm font-medium">Total Amount</p>
-        <p className="text-2xl font-bold mt-2">
-          ৳{purchaseReturns.reduce((sum, returnItem) => sum + returnItem.total_amount, 0)}
-        </p>
-      </div>
-      <div className={`p-3 rounded-lg ${
-        isDarkMode ? "bg-purple-800/50" : "bg-purple-100"
-      }`}>
-        <DollarSign className={`w-6 h-6 ${
-          isDarkMode ? "text-purple-300" : "text-purple-600"
-        }`} />
-      </div>
-    </div>
-  </div>
-</div>
-
-        {/* Filters and Search */}
-        <div className="rounded-lg shadow-sm border mb-6">
-          <div className="p-4">
-            <div className="flex flex-col md:flex-row gap-4">
-              <div className="flex-1">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" />
-                  <input
-                    type="text"
-                    placeholder="Search by return number, supplier, or invoice..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                  />
-                </div>
-              </div>
-
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-              >
-                <option value="all">All Status</option>
-                <option value="completed">Completed</option>
-                <option value="pending">Pending</option>
-                <option value="rejected">Rejected</option>
-              </select>
-
-              <div className="flex gap-2">
-                <button className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 flex items-center gap-2">
-                  <Filter className="w-4 h-4" />
-                  Filter
-                </button>
-                <button className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 flex items-center gap-2">
-                  <Download className="w-4 h-4" />
-                  Export
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Purchase Returns Table */}
-        <div className="rounded-lg shadow-sm border overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="border-b">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                    Return Number
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                    Supplier
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                    Original Invoice
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                    Date
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                    Amount
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                    Reason
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {currentPurchaseReturns.map((returnItem) => (
-                  <tr key={returnItem.id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div
-                        className="text-sm font-medium text-blue-600 cursor-pointer hover:underline"
-                        onClick={() => router.push(`/purchasereturn/${returnItem.id}`)}
-                      >
-                        {returnItem.return_number}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm">{returnItem.supplier_name}</div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm text-gray-600">{returnItem.original_invoice}</div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm">
-                        {new Date(returnItem.date).toLocaleDateString()}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm font-medium text-green-600">
-                        ৳{returnItem.total_amount}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="text-sm max-w-xs truncate" title={returnItem.reason}>
-                        {returnItem.reason}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(returnItem.status)}`}>
-                        {returnItem.status}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => router.push(`/purchasereturn/${returnItem.id}`)}
-                          className="text-green-600 hover:text-green-900 p-1 rounded hover:bg-green-50"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleEditReturn(returnItem)}
-                          className="text-blue-600 hover:text-blue-900 p-1 rounded hover:bg-blue-50"
-                        >
-                          <Edit className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDeletePurchaseReturn(returnItem.id)}
-                          className="text-red-600 hover:text-red-900 p-1 rounded hover:bg-red-50"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
-            {currentPurchaseReturns.length === 0 && (
-              <div className="text-center py-12">
-                <Redo2 className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                <h3 className="text-lg font-medium text-gray-900 mb-2">
-                  No purchase returns found
-                </h3>
-                <p className="text-gray-500 mb-4">
-                  {searchTerm || statusFilter !== "all"
-                    ? "Try adjusting your search or filters"
-                    : "Get started by processing your first purchase return"}
-                </p>
-                {!searchTerm && statusFilter === "all" && (
+        <AppTable
+          rows={currentPurchaseReturns}
+          getKey={(r) => r.id}
+          onRowClick={(r) => router.push(`/purchasereturn/${r.id}`)}
+          empty={
+            <EmptyState
+              icon={<Redo2 className="h-10 w-10" />}
+              title="No purchase returns found"
+              description={
+                searchTerm || statusFilter !== "all"
+                  ? "Try adjusting search or filters"
+                  : "No purchase returns recorded yet"
+              }
+            />
+          }
+          columns={[
+            {
+              key: "returnNo",
+              header: "Return",
+              render: (item) => (
+                <span className="font-mono text-[var(--accent)]">
+                  {item.return_number}
+                </span>
+              ),
+            },
+            {
+              key: "supplier",
+              header: "Supplier",
+              render: (item) => item.supplier_name,
+            },
+            {
+              key: "invoice",
+              header: "Invoice",
+              hideOnMobile: true,
+              render: (item) => item.original_invoice,
+            },
+            {
+              key: "date",
+              header: "Date",
+              render: (item) => new Date(item.date).toLocaleDateString(),
+            },
+            {
+              key: "amount",
+              header: "Amount",
+              render: (item) => (
+                <span className="tabular-nums text-[var(--danger)]">
+                  ৳{item.total_amount}
+                </span>
+              ),
+            },
+            {
+              key: "reason",
+              header: "Reason",
+              hideOnMobile: true,
+              render: (item) => (
+                <span className="max-w-xs truncate block" title={item.reason}>
+                  {item.reason}
+                </span>
+              ),
+            },
+            {
+              key: "status",
+              header: "Status",
+              render: (item) => (
+                <Badge tone={statusTone(item.status)}>
+                  {formatStatusLabel(item.status)}
+                </Badge>
+              ),
+            },
+            {
+              key: "actions",
+              header: "Actions",
+              hideOnMobile: true,
+              render: (item) => (
+                <div
+                  className="flex items-center gap-1"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <button
-                    onClick={handleNewReturn}
-                    className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 mx-auto"
+                    type="button"
+                    onClick={() => router.push(`/purchasereturn/${item.id}`)}
+                    className="rounded p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--accent)] cursor-pointer"
+                    title="View"
                   >
-                    <Plus className="w-4 h-4" />
-                    New Return
+                    <Eye className="h-4 w-4" />
                   </button>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="px-6 py-4 border-t bg-gray-50">
-              <div className="flex items-center justify-between">
-                <div className="text-sm text-gray-700">
-                  Showing {indexOfFirstItem + 1} to {Math.min(indexOfLastItem, filteredPurchaseReturns.length)} of{" "}
-                  {filteredPurchaseReturns.length} results
-                </div>
-                <div className="flex gap-1">
                   <button
-                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                    disabled={currentPage === 1}
-                    className="px-3 py-1 border rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                    type="button"
+                    onClick={() => handleEditReturn(item)}
+                    className="rounded p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--accent)] cursor-pointer"
+                    title="Edit"
                   >
-                    Previous
+                    <Edit className="h-4 w-4" />
                   </button>
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
-                    <button
-                      key={page}
-                      onClick={() => setCurrentPage(page)}
-                      className={`px-3 py-1 border rounded-lg ${
-                        currentPage === page
-                          ? "bg-blue-500 text-white border-blue-500"
-                          : "hover:bg-gray-100"
-                      }`}
-                    >
-                      {page}
-                    </button>
-                  ))}
                   <button
-                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                    disabled={currentPage === totalPages}
-                    className="px-3 py-1 border rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                    type="button"
+                    onClick={() => handleDeletePurchaseReturn(item.id)}
+                    className="rounded p-1.5 text-[var(--text-muted)] hover:bg-[var(--danger-muted)] hover:text-[var(--danger)] cursor-pointer"
+                    title="Delete"
                   >
-                    Next
+                    <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+              ),
+            },
+          ]}
+        />
+
+        <PaginationBar
+          page={currentPage}
+          totalPages={totalPages || 1}
+          onPageChange={setCurrentPage}
+        />
 
       {/* Purchase Return Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="rounded-lg border shadow-xl w-full max-w-4xl max-h-[90vh] overflow-hidden">
-            <div className="flex items-center justify-between p-6 border-b">
+          <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] shadow-xl w-full max-w-4xl max-h-[90vh] overflow-hidden text-[var(--text)]">
+            <div className="flex items-center justify-between p-6 border-b border-[var(--border)]">
               <h2 className="text-xl font-semibold flex items-center gap-2">
                 <Redo2 className="w-5 h-5" />
                 {editingReturn ? 'Edit Purchase Return' : 'New Purchase Return'}
               </h2>
               <button
                 onClick={handleCloseModal}
-                className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                className="p-2 hover:bg-[var(--bg-muted)] rounded-lg transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -541,77 +381,77 @@ const PurchaseReturnPage = () => {
               >
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                       Return Number
                     </label>
                     <input
                       type="text"
                       name="return_number"
                       defaultValue={editingReturn?.return_number || `PRET-${Date.now()}`}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                       required
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                       Original Invoice
                     </label>
                     <input
                       type="text"
                       name="original_invoice"
                       defaultValue={editingReturn?.original_invoice}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                       required
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                       Supplier Name
                     </label>
                     <input
                       type="text"
                       name="supplier_name"
                       defaultValue={editingReturn?.supplier_name}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                       required
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                       Supplier Phone
                     </label>
                     <input
                       type="tel"
                       name="supplier_phone"
                       defaultValue={editingReturn?.supplier_phone}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                       Date
                     </label>
                     <input
                       type="date"
                       name="date"
                       defaultValue={editingReturn?.date || new Date().toISOString().split('T')[0]}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                       required
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                       Status
                     </label>
                     <select
                       name="status"
                       defaultValue={editingReturn?.status || 'pending'}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                     >
                       <option value="pending">Pending</option>
                       <option value="completed">Completed</option>
@@ -620,13 +460,13 @@ const PurchaseReturnPage = () => {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                       Refund Method
                     </label>
                     <select
                       name="refund_method"
                       defaultValue={editingReturn?.refund_method || 'cash'}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                     >
                       <option value="cash">Cash</option>
                       <option value="bank_transfer">Bank Transfer</option>
@@ -636,7 +476,7 @@ const PurchaseReturnPage = () => {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                       Total Amount
                     </label>
                     <input
@@ -644,34 +484,34 @@ const PurchaseReturnPage = () => {
                       name="total_amount"
                       step="0.01"
                       defaultValue={editingReturn?.total_amount}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                       required
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                     Reason
                   </label>
                   <textarea
                     name="reason"
                     defaultValue={editingReturn?.reason}
                     rows={3}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                    className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                     Supplier Address
                   </label>
                   <textarea
                     name="supplier_address"
                     defaultValue={editingReturn?.supplier_address}
                     rows={2}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                    className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                   />
                 </div>
 
@@ -682,31 +522,31 @@ const PurchaseReturnPage = () => {
                     {editingReturn?.items.map((item, index) => (
                       <div key={item.id} className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 border rounded-lg">
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                          <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                             Product
                           </label>
                           <input
                             type="text"
                             name={`items[${index}].product_name`}
                             defaultValue={item.product_name}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                            className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                             placeholder="Product name"
                           />
                         </div>
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                          <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                             Quantity
                           </label>
                           <input
                             type="number"
                             name={`items[${index}].quantity`}
                             defaultValue={item.quantity}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                            className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                             placeholder="Quantity"
                           />
                         </div>
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                          <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                             Price
                           </label>
                           <input
@@ -714,19 +554,19 @@ const PurchaseReturnPage = () => {
                             name={`items[${index}].price`}
                             step="0.01"
                             defaultValue={item.price}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                            className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                             placeholder="Price"
                           />
                         </div>
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                          <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                             Reason
                           </label>
                           <input
                             type="text"
                             name={`items[${index}].return_reason`}
                             defaultValue={item.return_reason}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                            className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                             placeholder="Return reason"
                           />
                         </div>
@@ -735,47 +575,47 @@ const PurchaseReturnPage = () => {
                     {!editingReturn && (
                       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 border rounded-lg">
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                          <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                             Product
                           </label>
                           <input
                             type="text"
                             name="items[0].product_name"
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                            className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                             placeholder="Product name"
                           />
                         </div>
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                          <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                             Quantity
                           </label>
                           <input
                             type="number"
                             name="items[0].quantity"
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                            className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                             placeholder="Quantity"
                           />
                         </div>
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                          <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                             Price
                           </label>
                           <input
                             type="number"
                             name="items[0].price"
                             step="0.01"
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                            className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                             placeholder="Price"
                           />
                         </div>
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                          <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                             Reason
                           </label>
                           <input
                             type="text"
                             name="items[0].return_reason"
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                            className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                             placeholder="Return reason"
                           />
                         </div>
@@ -784,17 +624,17 @@ const PurchaseReturnPage = () => {
                   </div>
                 </div>
 
-                <div className="flex justify-end gap-3 pt-6 border-t">
+                <div className="flex justify-end gap-3 pt-6 border-t border-[var(--border)]">
                   <button
                     type="button"
                     onClick={handleCloseModal}
-                    className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                    className="px-4 py-2 border border-[var(--border)] rounded-lg hover:bg-[var(--bg-muted)] transition-colors"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors flex items-center gap-2"
+                    className="px-4 py-2 bg-[var(--accent)] text-white rounded-lg hover:bg-[var(--accent)] transition-colors flex items-center gap-2"
                   >
                     {editingReturn ? 'Update Return' : 'Create Return'}
                   </button>
@@ -804,6 +644,7 @@ const PurchaseReturnPage = () => {
           </div>
         </div>
       )}
+    </ModulePage>
     </ProviderWrapper>
   );
 };

@@ -1,4 +1,11 @@
-import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+import {
+  createApi,
+  fetchBaseQuery,
+  BaseQueryFn,
+  FetchArgs,
+  FetchBaseQueryError,
+} from "@reduxjs/toolkit/query/react";
+import { logout } from "@/state/authSlice";
 
 export interface Product {
   id: number;
@@ -9,12 +16,17 @@ export interface Product {
   quantity: number;
   useIndividualSerials: boolean;
   status: "Active" | "Unavailable" | "Discontinued";
+  /** Optional product-level retail (non-serialized / POS helpers) */
+  retailPrice?: number;
+  productType?: string;
   category_id: number;
   supplier_id?: number;
   created_by?: number;
   updated_by?: number;
   createdAt: string;
-  updatedAt: string;
+  updatedAt?: string;
+  created_at?: string;
+  updated_at?: string;
   Categories?: {
     id: number;
     name: string;
@@ -82,6 +94,7 @@ export interface CreateProductRequest {
   specification?: string;
   description?: string;
   quantity: number;
+  retailPrice?: number;
   useIndividualSerials: boolean;
   category_id: number;
   supplier_id?: number;
@@ -111,6 +124,8 @@ export interface Sale {
   totalPaid: number;
   totaldiscount?: number;
   dueDate?: string | null;
+  paymentMethod?: string | null;
+  note?: string | null;
   customer_id?: number;
   user_id: number;
   status: string;
@@ -148,6 +163,8 @@ export interface SaleItem {
     specification?: string;
     useIndividualSerials: boolean;
     status: "Active" | "Unavailable" | "Discontinued";
+    retailPrice?: number;
+    productType?: string;
   };
   salesItemSerials?: Array<{
     id: number;
@@ -193,10 +210,15 @@ export interface CreateSaleFromPOSRequest {
 
 export interface UpdateSaleRequest {
   totalPaid?: number;
+  totalAmount?: number;
   dueDate?: string;
   customer_id?: number;
   user_id?: number;
   totaldiscount?: number;
+  paymentMethod?: string;
+  note?: string;
+  paymentAppend?: string;
+  status?: string;
 }
 
 export interface SalesStats {
@@ -212,14 +234,27 @@ export interface SalesStats {
 
 export interface SalesReturn {
   id: number;
-  returnNo: string;
-  total_payback: number;
-  note: string;
+  returnNo?: string;
+  return_number?: string;
+  original_invoice?: string;
+  total_payback?: number;
+  total_amount?: number;
+  note?: string;
+  reason?: string;
+  status?: string;
+  refund_method?: string;
+  date?: string;
+  customer_name?: string;
+  customer_phone?: string;
+  customer_address?: string;
+  items?: SalesReturnItemFrontend[];
   sales_id: number;
   user_id: number;
   customer_id: number;
-  createdAt: string;
-  updatedAt: string;
+  createdAt?: string;
+  updatedAt?: string;
+  created_at?: string;
+  updated_at?: string;
   Sales?: Sale;
   Users?: {
     id: number;
@@ -265,8 +300,10 @@ export interface Purchase {
   note?: string;
   supplier_id: number;
   user_id: number;
-  createdAt: string;
-  updatedAt: string;
+  createdAt?: string;
+  updatedAt?: string;
+  created_at?: string;
+  updated_at?: string;
   Suppliers?: Supplier;
   Users?: {
     id: number;
@@ -315,10 +352,12 @@ export interface UpdatePurchaseData {
   dueDate?: string;
   note?: string;
   supplier_id?: number;
+  paymentAppend?: string;
   items?: Array<{
     product_id: number;
     quantity: number;
     unitPrice: number;
+    serials?: string[];
   }>;
 }
 
@@ -333,14 +372,27 @@ export interface Supplier {
 
 export interface PurchaseReturn {
   id: number;
-  returnNo: string;
-  totalPaid: number;
-  note: string;
+  returnNo?: string;
+  return_number?: string;
+  original_invoice?: string;
+  totalPaid?: number;
+  total_amount?: number;
+  note?: string;
+  reason?: string;
+  status?: string;
+  refund_method?: string;
+  date?: string;
+  supplier_name?: string;
+  supplier_phone?: string;
+  supplier_address?: string;
+  items?: PurchaseReturnItemFrontend[];
   purchase_id: number;
   user_id: number;
   supplier_id: number;
-  createdAt: string;
-  updatedAt: string;
+  createdAt?: string;
+  updatedAt?: string;
+  created_at?: string;
+  updated_at?: string;
   Purchases?: Purchase;
   Users?: {
     id: number;
@@ -371,15 +423,29 @@ export interface PurchaseReturnItem {
 
 export interface Exchange {
   id: number;
-  exchangeNo: string;
-  totalPaid: number;
-  totalPayback: number;
-  note: string;
+  exchangeNo?: string;
+  exchange_number?: string;
+  original_invoice?: string;
+  totalPaid?: number;
+  totalPayback?: number;
+  total_paid?: number;
+  total_payback?: number;
+  net_amount?: number;
+  note?: string;
+  reason?: string;
+  status?: string;
+  date?: string;
+  customer_name?: string;
+  customer_phone?: string;
+  customer_address?: string;
+  items?: ExchangeItemFrontend[];
   sales_id: number;
   user_id: number;
   customer_id: number;
-  createdAt: string;
-  updatedAt: string;
+  createdAt?: string;
+  updatedAt?: string;
+  created_at?: string;
+  updated_at?: string;
   Sales?: Sale;
   Users?: {
     id: number;
@@ -424,15 +490,27 @@ export interface ExchangeItem {
 
 export interface Service {
   id: number;
-  serviceNo: string;
-  serviceProductName: string;
-  serviceDescription: string;
-  serviceCost: number;
-  serviceStatus: string;
+  serviceNo?: string;
+  service_number?: string;
+  serviceProductName?: string;
+  service_product_name?: string;
+  serviceDescription?: string;
+  service_description?: string;
+  serviceCost?: number;
+  service_cost?: number;
+  serviceStatus?: string;
+  service_status?: string;
+  customer_name?: string;
+  customer_phone?: string;
+  customer_address?: string;
+  assigned_technician?: string;
+  date?: string;
   customer_id?: number;
   user_id?: number;
-  createdAt: string;
-  updatedAt: string;
+  createdAt?: string;
+  updatedAt?: string;
+  created_at?: string;
+  updated_at?: string;
   Customers?: {
     id: number;
     custId?: string;
@@ -706,12 +784,26 @@ export interface PaginatedCustomersResponse {
   hasPrev: boolean;
 }
 
+export interface DashboardTotals {
+  salesAmount: number;
+  salesPaid: number;
+  salesCount: number;
+  purchasesAmount: number;
+  purchasesCount: number;
+  exchangesPaid: number;
+  exchangesPayback: number;
+  exchangesCount: number;
+  servicesAmount: number;
+  servicesCount: number;
+}
+
 export interface DashboardMetrics {
   popularProducts: Product[];
   saleSummary: SaleSummary[];
   purchaseSummary: PurchaseSummary[];
   exchangeSummary: ExchangeSummary[];
   serviceSummary: ServiceSummary[];
+  totals?: DashboardTotals;
 }
 // Transaction interfaces for product history
 export interface ProductTransaction {
@@ -817,17 +909,21 @@ export interface PreOrder {
 // Expense type
 export interface Expense {
   id: number;
-  category_id: number;
+  expenseNo?: string;
+  title?: string;
+  category_id?: number;
   amount: number;
   date: string;
-  details: string;
+  details?: string;
+  description?: string;
   month?: string;
   sale_id?: number;
   customer_id?: number;
   vendor_name?: string;
   user_id: number;
-  createdAt: string;
-  updatedAt: string;
+  createdAt?: string;
+  updatedAt?: string;
+  user?: { id: number; name?: string; email?: string };
   ExpenseCategories?: ExpenseCategory;
   Sales?: Sale;
   Customers?: Customer;
@@ -843,33 +939,55 @@ export interface ExpenseCategory {
   updatedAt: string;
 }
 
+const rawBaseQuery = fetchBaseQuery({
+  baseUrl: process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:3001/api",
+  prepareHeaders: (headers, { endpoint }) => {
+    headers.set("Content-Type", "application/json");
+
+    if (endpoint === "getMe" || String(endpoint).includes("auth")) {
+      headers.set("Cache-Control", "no-cache, no-store, must-revalidate");
+      headers.set("Pragma", "no-cache");
+      headers.set("Expires", "0");
+    }
+
+    const token =
+      typeof window !== "undefined" ? localStorage.getItem("token") : null;
+
+    if (token) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+
+    return headers;
+  },
+});
+
+const baseQueryWithReauth: BaseQueryFn<
+  string | FetchArgs,
+  unknown,
+  FetchBaseQueryError
+> = async (args, api, extraOptions) => {
+  const result = await rawBaseQuery(args, api, extraOptions);
+  if (result.error && result.error.status === 401) {
+    const url = typeof args === "string" ? args : args.url || "";
+    const isAuthCall =
+      url.includes("/auth/login") ||
+      url.includes("/auth/register") ||
+      url.includes("/auth/logout");
+    if (!isAuthCall) {
+      api.dispatch(logout());
+      if (
+        typeof window !== "undefined" &&
+        !window.location.pathname.includes("/login")
+      ) {
+        window.location.href = "/login";
+      }
+    }
+  }
+  return result;
+};
+
 export const api = createApi({
-  baseQuery: fetchBaseQuery({
-    baseUrl:
-      process.env.NEXT_PUBLIC_API_BASE_URL ||
-      "https://fit-uzbea-backend.vercel.app/api",
-    prepareHeaders: (headers, { endpoint }) => {
-      headers.set("Content-Type", "application/json");
-
-      if (endpoint === "getMe" || endpoint.includes("auth")) {
-        headers.set("Cache-Control", "no-cache, no-store, must-revalidate");
-        headers.set("Pragma", "no-cache");
-        headers.set("Expires", "0");
-      }
-
-      const token =
-        typeof window !== "undefined" ? localStorage.getItem("token") : null;
-
-      if (token) {
-        headers.set("Authorization", `Bearer ${token}`);
-        console.log("🔐 Authorization header set for", endpoint);
-      } else {
-        console.log("🔐 No token for", endpoint);
-      }
-
-      return headers;
-    },
-  }),
+  baseQuery: baseQueryWithReauth,
   reducerPath: "api",
   tagTypes: [
     "DashboardMetrics",
@@ -919,19 +1037,21 @@ export const api = createApi({
     createSaleFromPOS: build.mutation<
       Sale,
       {
-        customer_id?: number;
+        customer_id?: number | null;
+        user_id: number;
         items: Array<{
           product_id: number;
           quantity: number;
           unitPrice: number;
-          discount?: {
-            type: "percentage" | "fixed";
-            value: number;
-          };
+          discount?: number | { type: "percentage" | "fixed"; value: number };
+          serials?: string[];
         }>;
         totalAmount: number;
         totalPaid?: number;
+        totaldiscount?: number;
         discount?: number;
+        dueDate?: string | null;
+        payment_method?: string;
       }
     >({
       query: (saleData) => ({
@@ -943,12 +1063,12 @@ export const api = createApi({
     }),
 
     getPOSProducts: build.query<Product[], void>({
-      query: () => "/products/pos",
+      query: () => "/product/pos",
       providesTags: ["Product"],
     }),
 
     scanBarcode: build.query<Product, string>({
-      query: (barcode) => `/products/barcode/${barcode}`,
+      query: (barcode) => `/product/barcode/${encodeURIComponent(barcode)}`,
       providesTags: ["Product"],
     }),
 
@@ -1106,35 +1226,40 @@ export const api = createApi({
       providesTags: ["Sale"],
     }),
 
-    getSalesReturns: build.query<SalesReturn[], void>({
+    getSalesReturns: build.query<SalesReturnFrontend[], void>({
       query: () => "salesreturn",
       providesTags: ["SalesReturn"],
     }),
 
-    getSalesReturn: build.query<SalesReturn, number>({
+    getSalesReturn: build.query<SalesReturnFrontend, number>({
       query: (id) => `salesreturn/${id}`,
       providesTags: (result, error, id) => [{ type: "SalesReturn", id }],
     }),
 
-    createSalesReturn: build.mutation<SalesReturn, CreateSalesReturnRequest>({
+    createSalesReturn: build.mutation<SalesReturnFrontend, CreateSalesReturnRequest>({
       query: (salesReturn) => ({
         url: "salesreturn",
         method: "POST",
         body: salesReturn,
       }),
-      invalidatesTags: ["SalesReturn"],
+      invalidatesTags: ["SalesReturn", "Sale", "Product"],
     }),
 
     updateSalesReturn: build.mutation<
-      SalesReturn,
-      { id: number; salesReturn: Partial<SalesReturn> }
+      SalesReturnFrontend,
+      { id: number; salesReturn: Partial<SalesReturnFrontend> }
     >({
       query: ({ id, salesReturn }) => ({
         url: `salesreturn/${id}`,
         method: "PUT",
         body: salesReturn,
       }),
-      invalidatesTags: (result, error, { id }) => [{ type: "SalesReturn", id }],
+      invalidatesTags: (result, error, { id }) => [
+        { type: "SalesReturn", id },
+        "SalesReturn",
+        "Sale",
+        "Product",
+      ],
     }),
 
     deleteSalesReturn: build.mutation<void, number>({
@@ -1196,19 +1321,19 @@ export const api = createApi({
       invalidatesTags: ["Purchase"],
     }),
 
-    getPurchaseReturns: build.query<PurchaseReturn[], void>({
+    getPurchaseReturns: build.query<PurchaseReturnFrontend[], void>({
       query: () => "purchasereturn",
       providesTags: ["PurchaseReturn"],
     }),
 
-    getPurchaseReturn: build.query<PurchaseReturn, number>({
+    getPurchaseReturn: build.query<PurchaseReturnFrontend, number>({
       query: (id) => `purchasereturn/${id}`,
       providesTags: (result, error, id) => [{ type: "PurchaseReturn", id }],
     }),
 
     createPurchaseReturn: build.mutation<
-      PurchaseReturn,
-      Partial<PurchaseReturn>
+      PurchaseReturnFrontend,
+      Partial<PurchaseReturnFrontend>
     >({
       query: (purchaseReturn) => ({
         url: "purchasereturn",
@@ -1219,8 +1344,8 @@ export const api = createApi({
     }),
 
     updatePurchaseReturn: build.mutation<
-      PurchaseReturn,
-      { id: number; purchaseReturn: Partial<PurchaseReturn> }
+      PurchaseReturnFrontend,
+      { id: number; purchaseReturn: Partial<PurchaseReturnFrontend> }
     >({
       query: ({ id, purchaseReturn }) => ({
         url: `purchasereturn/${id}`,
@@ -1240,28 +1365,28 @@ export const api = createApi({
       invalidatesTags: ["PurchaseReturn"],
     }),
 
-    getExchanges: build.query<Exchange[], void>({
+    getExchanges: build.query<ExchangeFrontend[], void>({
       query: () => "exchange",
       providesTags: ["Exchange"],
     }),
 
-    getExchange: build.query<Exchange, number>({
+    getExchange: build.query<ExchangeFrontend, number>({
       query: (id) => `exchange/${id}`,
       providesTags: (result, error, id) => [{ type: "Exchange", id }],
     }),
 
-    createExchange: build.mutation<Exchange, Partial<Exchange>>({
+    createExchange: build.mutation<ExchangeFrontend, Partial<ExchangeFrontend>>({
       query: (exchange) => ({
         url: "exchange",
         method: "POST",
         body: exchange,
       }),
-      invalidatesTags: ["Exchange"],
+      invalidatesTags: ["Exchange", "Product", "Sale"],
     }),
 
     updateExchange: build.mutation<
-      Exchange,
-      { id: number; exchange: Partial<Exchange> }
+      ExchangeFrontend,
+      { id: number; exchange: Partial<ExchangeFrontend> }
     >({
       query: ({ id, exchange }) => ({
         url: `exchange/${id}`,
@@ -1279,17 +1404,17 @@ export const api = createApi({
       invalidatesTags: ["Exchange"],
     }),
 
-    getServices: build.query<Service[], void>({
+    getServices: build.query<ServiceFrontend[], void>({
       query: () => "service",
       providesTags: ["Service"],
     }),
 
-    getService: build.query<Service, number>({
+    getService: build.query<ServiceFrontend, number>({
       query: (id) => `service/${id}`,
       providesTags: (result, error, id) => [{ type: "Service", id }],
     }),
 
-    createService: build.mutation<Service, Partial<Service>>({
+    createService: build.mutation<ServiceFrontend, Partial<ServiceFrontend>>({
       query: (service) => ({
         url: "service",
         method: "POST",
@@ -1299,8 +1424,8 @@ export const api = createApi({
     }),
 
     updateService: build.mutation<
-      Service,
-      { id: number; service: Partial<Service> }
+      ServiceFrontend,
+      { id: number; service: Partial<ServiceFrontend> }
     >({
       query: ({ id, service }) => ({
         url: `service/${id}`,
@@ -1402,6 +1527,8 @@ export const api = createApi({
 
     getMe: build.query<User, void>({
       query: () => "/auth/me",
+      transformResponse: (response: any) =>
+        (response?.user ?? response) as User,
       providesTags: ["User"],
     }),
 
@@ -1708,27 +1835,14 @@ export const api = createApi({
         { type: "User", id: userId },
       ],
     }),
-    createPreOrder: build.mutation<PreOrder, Partial<PreOrder>>({
-      query: (preOrderData) => ({
-        url: '/pre-orders',
-        method: 'POST',
-        body: preOrderData,
-      }),
-      invalidatesTags: ['Sale'], // Add this to invalidate sale cache if needed
-    }),
-
-    createPayment: build.mutation<Payment, Partial<Payment>>({
-      query: (paymentData) => ({
-        url: '/payments',
-        method: 'POST',
-        body: paymentData,
-      }),
-      invalidatesTags: ['Sale', 'Customer'], // Invalidate sale and customer cache
-    }),
-
     getDueSales: build.query<Sale[], void>({
-      query: () => '/sales/due',
-      providesTags: ['Sale'], // Add tag for cache invalidation
+      query: () => '/sale/due',
+      providesTags: ['Sale'],
+    }),
+
+    getDuePurchases: build.query<(Purchase & { dueAmount?: number })[], void>({
+      query: () => '/purchase/due',
+      providesTags: ['Purchase'],
     }),
 
     createExpense: build.mutation<Expense, Partial<Expense>>({
@@ -1737,12 +1851,22 @@ export const api = createApi({
         method: 'POST',
         body: expenseData,
       }),
-      // Add tags if you have them for expenses
+      invalidatesTags: ['Expense'],
+    }),
+
+    getExpenses: build.query<Expense[], void>({
+      query: () => '/expenses',
+      providesTags: ['Expense'],
+    }),
+
+    getExpense: build.query<Expense, number>({
+      query: (id) => `/expenses/${id}`,
+      providesTags: (result, error, id) => [{ type: 'Expense', id }],
     }),
 
     getExpenseCategories: build.query<ExpenseCategory[], void>({
-      query: () => '/expense-categories',
-      providesTags: ['Category'], // Use existing category tag or create new one
+      query: () => '/expenses/categories',
+      providesTags: ['Expense'],
     }),
   }),
 });
@@ -1813,6 +1937,7 @@ export const {
   useCreateSaleFromPOSMutation,
   useGetPOSProductsQuery,
   useScanBarcodeQuery,
+  useLazyScanBarcodeQuery,
   useGetSuppliersQuery,
   useGetSupplierQuery,
   useCreateSupplierMutation,
@@ -1841,9 +1966,10 @@ export const {
   useUpdateRolePermissionsMutation,
   useGetUserPermissionsQuery,
   useUpdateUserPermissionsMutation,
-  useCreatePreOrderMutation,
-  useCreatePaymentMutation,
   useGetDueSalesQuery,
+  useGetDuePurchasesQuery,
   useCreateExpenseMutation,
+  useGetExpensesQuery,
+  useGetExpenseQuery,
   useGetExpenseCategoriesQuery,
 } = api;

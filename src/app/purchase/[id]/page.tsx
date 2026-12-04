@@ -24,6 +24,8 @@ import {
   useDeletePurchaseMutation,
 } from "@/state/api";
 import ProviderWrapper from "@/app/(components)/ProviderWrapper";
+import { ModulePage, PageHeader, StatTile, LoadingBlock, ErrorBlock, Badge, Button } from "@/components/ui";
+import { statusTone, formatStatusLabel } from "@/lib/statusTone";
 
 // Use the types from your API
 type Purchase = import('@/state/api').Purchase;
@@ -169,178 +171,122 @@ const SinglePurchasePage = () => {
 
   if (isLoading) {
     return (
-      <div className={`${getContentMargin()} p-6 min-h-screen bg-gray-50 flex items-center justify-center`}>
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading purchase details...</p>
-        </div>
-      </div>
+      <ProviderWrapper>
+        <LoadingBlock label="Loading purchase details…" />
+      </ProviderWrapper>
     );
   }
 
   if (isError || !purchase) {
     return (
-      <div className={`${getContentMargin()} p-6 min-h-screen bg-gray-50 flex items-center justify-center`}>
-        <div className="text-center">
-          <PackagePlus className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-red-800 mb-2">
-            {isError ? 'Error Loading Purchase' : 'Purchase Not Found'}
-          </h3>
-          <p className="text-red-600 mb-4">
-            {isError 
-              ? 'Failed to load purchase details. Please try again.'
-              : 'The purchase you\'re looking for doesn\'t exist or has been removed.'
-            }
-          </p>
-          <div className="flex gap-3 justify-center">
-            <button
-              onClick={() => router.push("/purchase")}
-              className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg"
-            >
-              Back to Purchases
-            </button>
-            {isError && (
-              <button
-                onClick={refetch}
-                className="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg flex items-center gap-2"
-              >
-                <RefreshCw className="w-4 h-4" />
-                Retry
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
+      <ProviderWrapper>
+        <ErrorBlock
+          title={isError ? "Error loading purchase" : "Purchase not found"}
+          description={
+            isError
+              ? "Failed to load purchase details. Please try again."
+              : "The purchase you're looking for doesn't exist or has been removed."
+          }
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button variant="outline" size="sm" onClick={() => router.push("/purchase")}>
+                <ArrowLeft className="h-4 w-4" />
+                Back to Purchases
+              </Button>
+              {isError ? (
+                <Button size="sm" onClick={() => refetch()}>
+                  <RefreshCw className="h-4 w-4" />
+                  Retry
+                </Button>
+              ) : null}
+            </div>
+          }
+        />
+      </ProviderWrapper>
     );
   }
 
   const displayData = getPurchaseDisplayData(purchase);
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "received":
-        return "bg-green-100 text-green-800";
-      case "pending":
-        return "bg-yellow-100 text-yellow-800";
-      case "cancelled":
-        return "bg-red-100 text-red-800";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
-  };
-
-  const getPaymentStatusColor = (status: string) => {
-    switch (status) {
-      case "paid":
-        return "bg-green-100 text-green-800";
-      case "pending":
-        return "bg-yellow-100 text-yellow-800";
-      case "overdue":
-        return "bg-red-100 text-red-800";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
-  };
-
   return (
     <ProviderWrapper>
-      <div className={`${getContentMargin()} p-6 min-h-full border rounded-xl shadow-2xl transition-all duration-300 mt-12`}>
-        {/* Header */}
-        <div className="mb-6">
-          <div className="flex items-center gap-4 mb-4">
-            <button
-              onClick={() => router.push("/purchase")}
-              className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </button>
-            <div>
-              <h1 className="text-2xl font-bold flex items-center gap-2">
-                <PackagePlus className="w-6 h-6" />
-                Purchase Details
-              </h1>
-              <p className="mt-1 text-gray-600">Invoice: {displayData.invoice_number}</p>
-            </div>
-          </div>
-
-          <div className="flex justify-between items-center">
-            <div className="flex items-center gap-4">
-              <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(displayData.status)}`}>
-                {displayData.status}
-              </span>
-              <span className="text-sm text-gray-600">
-                {displayData.date}
-              </span>
-            </div>
-            <div className="flex gap-2">
-              <button
-                onClick={handlePrint}
-                className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
+      <ModulePage>
+        <PageHeader
+          title={`Purchase ${displayData.invoice_number}`}
+          description={`Dated ${displayData.date}`}
+          actions={
+            <div className="flex flex-wrap items-center gap-2 print:hidden">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => router.push("/purchase")}
               >
-                <Printer className="w-4 h-4" />
+                <ArrowLeft className="h-4 w-4" />
+                Back
+              </Button>
+              <Button size="sm" variant="outline" onClick={handlePrint}>
+                <Printer className="h-4 w-4" />
                 Print
-              </button>
-              <button
-                onClick={handleEdit}
-                className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
-              >
-                <Edit className="w-4 h-4" />
+              </Button>
+              <Button size="sm" onClick={handleEdit}>
+                <Edit className="h-4 w-4" />
                 Edit
-              </button>
-              <button
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
                 onClick={() => setShowDeleteConfirm(true)}
-                className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="h-4 w-4" />
                 Delete
-              </button>
+              </Button>
             </div>
-          </div>
+          }
+        />
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <StatTile
+            label="Total"
+            value={`৳${Number(displayData.total_amount).toFixed(2)}`}
+            icon={<DollarSign className="h-5 w-5" />}
+          />
+          <StatTile
+            label="Paid"
+            value={`৳${Number(displayData.total_paid).toFixed(2)}`}
+            icon={<PackagePlus className="h-5 w-5" />}
+          />
+          <StatTile
+            label="Due"
+            value={`৳${Number(displayData.balance_due).toFixed(2)}`}
+            icon={<FileText className="h-5 w-5" />}
+          />
+          <StatTile
+            label="Status"
+            value={
+              <span className="inline-flex flex-wrap items-center gap-2 align-middle text-xs font-medium normal-case tracking-normal">
+                <Badge tone={statusTone(displayData.status)}>
+                  {formatStatusLabel(displayData.status)}
+                </Badge>
+                <Badge tone={statusTone(displayData.payment_status)}>
+                  {formatStatusLabel(displayData.payment_status)}
+                </Badge>
+              </span>
+            }
+          />
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Main Content */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Supplier Information */}
-            <div className="rounded-lg shadow-sm border overflow-hidden">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          {/* Main: items first */}
+          <div className="space-y-6 lg:col-span-2">
+            <div className="ui-surface overflow-hidden border border-[var(--border)] bg-[var(--surface)]">
               <div className="p-6">
-                <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-                  <User className="w-5 h-5" />
-                  Supplier Information
-                </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-500 mb-1">
-                      Supplier Name
-                    </label>
-                    <p className="text-lg font-semibold">{displayData.supplier_name}</p>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-500 mb-1">
-                      Phone Number
-                    </label>
-                    <p className="text-lg">{displayData.supplier_phone}</p>
-                  </div>
-                  <div className="md:col-span-2">
-                    <label className="block text-sm font-medium text-gray-500 mb-1">
-                      Address
-                    </label>
-                    <p className="text-lg">{displayData.supplier_address}</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Items Table */}
-            <div className="rounded-lg shadow-sm border overflow-hidden">
-              <div className="p-6">
-                <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+                <h2 className="mb-4 flex items-center gap-2 text-xl font-bold">
                   <Package className="w-5 h-5" />
                   Purchased Items
                 </h2>
                 <div className="overflow-x-auto">
                   <table className="w-full">
-                    <thead className="border-b">
+                    <thead className="border-b border-[var(--border)]">
                       <tr>
                         <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider">
                           Product
@@ -356,25 +302,25 @@ const SinglePurchasePage = () => {
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-200">
+                    <tbody className="divide-y divide-[var(--border)]">
                       {displayData.items.map((item) => (
                         <tr key={item.id}>
-                          <td className="px-4 py-3 whitespace-nowrap">
+                          <td className="whitespace-nowrap px-4 py-3">
                             <div className="text-sm font-medium">{item.product_name}</div>
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap">
+                          <td className="whitespace-nowrap px-4 py-3">
                             <div className="text-sm">{item.quantity}</div>
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap">
+                          <td className="whitespace-nowrap px-4 py-3">
                             <div className="text-sm">৳{item.price}</div>
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap">
+                          <td className="whitespace-nowrap px-4 py-3">
                             <div className="text-sm font-medium">৳{item.total}</div>
                           </td>
                         </tr>
                       ))}
                     </tbody>
-                    <tfoot className="bg-gray-50">
+                    <tfoot className="border-t border-[var(--border)]">
                       <tr>
                         <td colSpan={3} className="px-4 py-3 text-right font-semibold">
                           Total:
@@ -390,122 +336,55 @@ const SinglePurchasePage = () => {
             </div>
           </div>
 
-          {/* Sidebar */}
+          {/* Side meta: supplier */}
           <div className="space-y-6">
-            {/* Purchase Summary */}
-            <div className="rounded-lg shadow-sm border p-6">
-              <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-                <FileText className="w-5 h-5" />
-                Purchase Summary
+            <div className="ui-surface border border-[var(--border)] bg-[var(--surface)] p-6">
+              <h3 className="mb-4 flex items-center gap-2 text-lg font-bold">
+                <User className="w-5 h-5" />
+                Supplier
               </h3>
               <div className="space-y-3">
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Total Amount</span>
-                  <span className="font-semibold">৳{displayData.total_amount}</span>
+                <div>
+                  <p className="text-xs text-[var(--text-muted)]">Name</p>
+                  <p className="font-semibold">{displayData.supplier_name}</p>
                 </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Total Paid</span>
-                  <span className="font-semibold text-green-600">৳{displayData.total_paid}</span>
+                <div>
+                  <p className="text-xs text-[var(--text-muted)]">Phone</p>
+                  <p>{displayData.supplier_phone}</p>
                 </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Balance Due</span>
-                  <span className={`font-semibold ${
-                    displayData.balance_due > 0 ? 'text-red-600' : 'text-green-600'
-                  }`}>
-                    ৳{displayData.balance_due}
-                  </span>
-                </div>
-                <div className="border-t pt-3 flex justify-between items-center">
-                  <span className="text-lg font-bold">Payment Status</span>
-                  <span className={`text-lg font-bold ${
-                    displayData.payment_status === "paid" ? "text-green-600" :
-                    displayData.payment_status === "pending" ? "text-yellow-600" : "text-red-600"
-                  }`}>
-                    {displayData.payment_status.toUpperCase()}
-                  </span>
+                <div>
+                  <p className="text-xs text-[var(--text-muted)]">Address</p>
+                  <p>{displayData.supplier_address}</p>
                 </div>
               </div>
             </div>
 
-            {/* Payment Information */}
-            <div className="rounded-lg shadow-sm border p-6">
-              <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-                <DollarSign className="w-5 h-5" />
-                Payment Information
+            <div className="ui-surface border border-[var(--border)] bg-[var(--surface)] p-6">
+              <h3 className="mb-4 flex items-center gap-2 text-lg font-bold">
+                <Calendar className="w-5 h-5" />
+                Notes & Dates
               </h3>
               <div className="space-y-3">
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Due Date</span>
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--text-muted)]">Due Date</span>
                   <span className="font-semibold">{displayData.due_date}</span>
                 </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Payment Status</span>
-                  <span className={`font-semibold ${getPaymentStatusColor(displayData.payment_status).replace('bg-', 'text-')}`}>
-                    {displayData.payment_status}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Additional Information */}
-            <div className="rounded-lg shadow-sm border p-6">
-              <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-                <Calendar className="w-5 h-5" />
-                Additional Information
-              </h3>
-              <div className="space-y-3">
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Created</span>
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--text-muted)]">Created</span>
                   <span className="text-sm">
                     {formatDateForDisplay(purchase.created_at)}
                   </span>
                 </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Last Updated</span>
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--text-muted)]">Updated</span>
                   <span className="text-sm">
                     {formatDateForDisplay(purchase.updated_at)}
                   </span>
                 </div>
-                <div className="flex justify-between items-start">
-                  <span className="text-gray-600">Notes</span>
-                  <span className="text-sm text-right max-w-xs">
-                    {displayData.notes}
-                  </span>
+                <div className="border-t border-[var(--border)] pt-3">
+                  <p className="mb-1 text-xs text-[var(--text-muted)]">Notes</p>
+                  <p className="text-sm whitespace-pre-wrap">{displayData.notes}</p>
                 </div>
-              </div>
-            </div>
-
-            {/* Quick Actions */}
-            <div className="rounded-lg shadow-sm border p-6">
-              <h3 className="text-lg font-bold mb-4">Quick Actions</h3>
-              <div className="space-y-2">
-                <button
-                  onClick={handlePrint}
-                  className="w-full text-left p-3 border rounded-lg hover:bg-gray-50 transition-colors flex items-center gap-2"
-                >
-                  <Printer className="w-4 h-4" />
-                  <div>
-                    <div className="font-medium">Print Invoice</div>
-                    <div className="text-sm text-gray-500">Generate printable invoice</div>
-                  </div>
-                </button>
-                <button className="w-full text-left p-3 border rounded-lg hover:bg-gray-50 transition-colors flex items-center gap-2">
-                  <Download className="w-4 h-4" />
-                  <div>
-                    <div className="font-medium">Download PDF</div>
-                    <div className="text-sm text-gray-500">Download as PDF file</div>
-                  </div>
-                </button>
-                <button
-                  onClick={() => router.push("/purchase")}
-                  className="w-full text-left p-3 border rounded-lg hover:bg-gray-50 transition-colors flex items-center gap-2"
-                >
-                  <PackagePlus className="w-4 h-4" />
-                  <div>
-                    <div className="font-medium">All Purchases</div>
-                    <div className="text-sm text-gray-500">View all purchases</div>
-                  </div>
-                </button>
               </div>
             </div>
           </div>
@@ -513,31 +392,32 @@ const SinglePurchasePage = () => {
 
         {/* Delete Confirmation Modal */}
         {showDeleteConfirm && (
-          <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <div className="rounded-lg border max-w-md w-full bg-white">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+            <div className="w-full max-w-md rounded-lg border border-[var(--border)] bg-[var(--surface)]">
               <div className="p-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="p-2 bg-red-100 rounded-lg">
-                    <Trash2 className="w-6 h-6 text-red-500" />
+                <div className="mb-4 flex items-center gap-3">
+                  <div className="rounded-lg bg-red-100 p-2">
+                    <Trash2 className="h-6 w-6 text-red-500" />
                   </div>
                   <h3 className="text-lg font-bold">Delete Purchase</h3>
                 </div>
-                
-                <p className="text-gray-600 mb-6">
-                  Are you sure you want to delete purchase <strong>{displayData.invoice_number}</strong>? 
-                  This action cannot be undone and will affect your inventory.
+
+                <p className="mb-6 text-[var(--text-muted)]">
+                  Are you sure you want to delete purchase{" "}
+                  <strong>{displayData.invoice_number}</strong>? This action
+                  cannot be undone and will affect your inventory.
                 </p>
 
                 <div className="flex justify-end gap-3">
                   <button
                     onClick={() => setShowDeleteConfirm(false)}
-                    className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
+                    className="rounded-lg border border-[var(--border)] px-4 py-2 hover:bg-[var(--bg-muted)]"
                   >
                     Cancel
                   </button>
                   <button
                     onClick={handleDelete}
-                    className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600"
+                    className="rounded-lg bg-red-500 px-4 py-2 text-white hover:bg-red-600"
                   >
                     Delete Purchase
                   </button>
@@ -546,12 +426,11 @@ const SinglePurchasePage = () => {
             </div>
           </div>
         )}
-      </div>
 
       {/* Edit Purchase Modal */}
       {isEditModalOpen && (
         <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="rounded-lg border shadow-xl w-full max-w-2xl max-h-[90vh] overflow-hidden">
+          <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] shadow-xl w-full max-w-2xl print:shadow-none max-h-[90vh] overflow-hidden">
             <div className="flex items-center justify-between p-6 border-b">
               <h2 className="text-xl font-semibold flex items-center gap-2">
                 <Edit className="w-5 h-5" />
@@ -577,45 +456,45 @@ const SinglePurchasePage = () => {
               >
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-[var(--text)] mb-2">
                       Invoice Number
                     </label>
                     <input
                       type="text"
                       value={displayData.invoice_number}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-50"
+                      className="w-full px-3 py-2 border border-[var(--border)] rounded-lg bg-[var(--surface)] text-[var(--text)] bg-[var(--bg-muted)]"
                       readOnly
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-[var(--text)] mb-2">
                       Supplier ID
                     </label>
                     <input
                       type="number"
                       name="supplier_id"
                       defaultValue={purchase.supplier_id}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 border border-[var(--border)] rounded-lg bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
                       required
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-[var(--text)] mb-2">
                       Due Date
                     </label>
                     <input
                       type="date"
                       name="due_date"
                       defaultValue={formatDateForInput(purchase.dueDate)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 border border-[var(--border)] rounded-lg bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
                       required
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-[var(--text)] mb-2">
                       Total Amount
                     </label>
                     <input
@@ -623,13 +502,13 @@ const SinglePurchasePage = () => {
                       name="total_amount"
                       step="0.01"
                       defaultValue={Number(purchase.totalAmount)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 border border-[var(--border)] rounded-lg bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
                       required
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-[var(--text)] mb-2">
                       Total Paid
                     </label>
                     <input
@@ -637,21 +516,21 @@ const SinglePurchasePage = () => {
                       name="total_paid"
                       step="0.01"
                       defaultValue={Number(purchase.totalPaid)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 border border-[var(--border)] rounded-lg bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
                       required
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-[var(--text)] mb-2">
                     Notes
                   </label>
                   <textarea
                     name="notes"
                     defaultValue={purchase.note || ''}
                     rows={3}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                    className="w-full px-3 py-2 border border-[var(--border)] rounded-lg bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
                   />
                 </div>
 
@@ -660,48 +539,48 @@ const SinglePurchasePage = () => {
                   <h3 className="text-lg font-medium mb-4">Purchase Items</h3>
                   <div className="space-y-4">
                     {displayData.items.map((item) => (
-                      <div key={item.id} className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 border rounded-lg bg-gray-50">
+                      <div key={item.id} className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 border rounded-lg bg-[var(--bg-muted)]">
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                          <label className="block text-sm font-medium text-[var(--text)] mb-2">
                             Product
                           </label>
                           <input
                             type="text"
                             value={item.product_name}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white"
+                            className="w-full px-3 py-2 border border-[var(--border)] rounded-lg bg-[var(--surface)] text-[var(--text)]"
                             readOnly
                           />
                         </div>
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                          <label className="block text-sm font-medium text-[var(--text)] mb-2">
                             Quantity
                           </label>
                           <input
                             type="number"
                             value={item.quantity}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white"
+                            className="w-full px-3 py-2 border border-[var(--border)] rounded-lg bg-[var(--surface)] text-[var(--text)]"
                             readOnly
                           />
                         </div>
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                          <label className="block text-sm font-medium text-[var(--text)] mb-2">
                             Price
                           </label>
                           <input
                             type="number"
                             value={item.price}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white"
+                            className="w-full px-3 py-2 border border-[var(--border)] rounded-lg bg-[var(--surface)] text-[var(--text)]"
                             readOnly
                           />
                         </div>
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                          <label className="block text-sm font-medium text-[var(--text)] mb-2">
                             Total
                           </label>
                           <input
                             type="number"
                             value={item.total}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white"
+                            className="w-full px-3 py-2 border border-[var(--border)] rounded-lg bg-[var(--surface)] text-[var(--text)]"
                             readOnly
                           />
                         </div>
@@ -714,13 +593,13 @@ const SinglePurchasePage = () => {
                   <button
                     type="button"
                     onClick={handleCloseEditModal}
-                    className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                    className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-[var(--bg-muted)] transition-colors"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors flex items-center gap-2"
+                    className="px-4 py-2 bg-[var(--accent)] text-white rounded-lg hover:bg-[var(--accent)] transition-colors flex items-center gap-2"
                   >
                     Update Purchase
                   </button>
@@ -730,6 +609,7 @@ const SinglePurchasePage = () => {
           </div>
         </div>
       )}
+    </ModulePage>
     </ProviderWrapper>
   );
 };

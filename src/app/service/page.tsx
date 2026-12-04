@@ -18,8 +18,6 @@ import {
   Clock,
   RefreshCw,
   CheckCircle,
-  XCircle,
-  AlertCircle,
   X,
 } from "lucide-react";
 import {
@@ -29,6 +27,21 @@ import {
   useUpdateServiceMutation,
 } from "@/state/api";
 import ProviderWrapper from "../(components)/ProviderWrapper";
+import {
+  ModulePage,
+  PageHeader,
+  StatTile,
+  DataToolbar,
+  AppTable,
+  EmptyState,
+  LoadingBlock,
+  ErrorBlock,
+  PaginationBar,
+  Badge,
+  Select,
+  Button,
+} from "@/components/ui";
+import { statusTone, formatStatusLabel } from "@/lib/statusTone";
 
 interface Service {
   id: number;
@@ -187,410 +200,237 @@ const handleSaveEditService = async () => {
   const currentServices = filteredServices.slice(indexOfFirstItem, indexOfLastItem);
   const totalPages = Math.ceil(filteredServices.length / itemsPerPage);
 
-  const getStatusColor = (status: string) => {
-    switch (status.toLowerCase()) {
-      case "completed":
-        return "bg-green-100 text-green-800";
-      case "in progress":
-      case "in-progress":
-        return "bg-blue-100 text-blue-800";
-      case "pending":
-        return "bg-yellow-100 text-yellow-800";
-      case "cancelled":
-        return "bg-red-100 text-red-800";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
-  };
-
-  const getStatusIcon = (status: string) => {
-    switch (status.toLowerCase()) {
-      case "completed":
-        return <CheckCircle className="w-4 h-4" />;
-      case "in progress":
-      case "in-progress":
-        return <Clock className="w-4 h-4" />;
-      case "pending":
-        return <AlertCircle className="w-4 h-4" />;
-      case "cancelled":
-        return <XCircle className="w-4 h-4" />;
-      default:
-        return <Clock className="w-4 h-4" />;
-    }
-  };
-
   if (isLoading) {
     return (
-      <div className={`${getContentMargin()} p-6 min-h-screen bg-gray-50 flex items-center justify-center`}>
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading services...</p>
-        </div>
-      </div>
+      <ProviderWrapper>
+        <LoadingBlock label="Loading services…" />
+      </ProviderWrapper>
     );
   }
 
   if (error) {
     return (
-      <div className={`${getContentMargin()} p-6 min-h-screen bg-gray-50 flex items-center justify-center`}>
-        <div className="text-center">
-          <ListChecks className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-red-800 mb-2">
-            Error Loading Services
-          </h3>
-          <p className="text-red-600 mb-4">
-            Failed to load services. Please try again.
-          </p>
-          <button
-            onClick={refetch}
-            className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 mx-auto"
-          >
-            <RefreshCw className="w-4 h-4" />
-            Retry
-          </button>
-        </div>
-      </div>
+      <ProviderWrapper>
+        <ErrorBlock
+          title="Error loading services"
+          description="Failed to load services. Please try again."
+          onRetry={() => refetch()}
+        />
+      </ProviderWrapper>
     );
   }
 
   return (
     <ProviderWrapper>
-    <div className={`${getContentMargin()} p-6 min-h-full border rounded-xl shadow-2xl transition-all duration-300 mt-12`}>
-      {/* Header */}
-      <div className="mb-6">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold flex items-center gap-2">
-              <ListChecks className="w-6 h-6" />
-              Services
-            </h1>
-            <p className="mt-1">Manage your service requests and repairs</p>
-          </div>
-          {/* <button
-            onClick={handleNewService}
-            className="mt-4 md:mt-0 bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            New Service
-          </button> */}
+      <ModulePage>
+        <PageHeader
+          title="Services"
+          description="Manage your service requests and repairs"
+        />
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <StatTile
+            label="Total Services"
+            value={services.length}
+            icon={<ListChecks className="h-5 w-5" />}
+          />
+          <StatTile
+            label="Completed"
+            value={
+              services.filter(
+                (s) => s.service_status.toLowerCase() === "completed",
+              ).length
+            }
+            icon={<CheckCircle className="h-5 w-5" />}
+          />
+          <StatTile
+            label="In Progress"
+            value={
+              services.filter((s) =>
+                s.service_status.toLowerCase().includes("progress"),
+              ).length
+            }
+            icon={<Clock className="h-5 w-5" />}
+          />
+          <StatTile
+            label="Total Revenue"
+            value={`৳${services
+              .reduce((sum, service) => sum + service.service_cost, 0)
+              .toLocaleString()}`}
+            icon={<DollarSign className="h-5 w-5" />}
+          />
         </div>
-      </div>
 
-      {/* Stats Cards */}
-<div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-  {/* Total Services Card - Blue */}
-  <div className={`rounded-lg p-4 shadow-sm border transition-all duration-300 hover:shadow-md ${
-    isDarkMode
-      ? "bg-blue-900/30 border-blue-800 text-white"
-      : "bg-blue-50 border-blue-200 text-blue-900"
-  }`}>
-    <div className="flex items-center justify-between">
-      <div>
-        <p className="text-sm font-medium">Total Services</p>
-        <p className="text-2xl font-bold mt-2">{services.length}</p>
-      </div>
-      <div className={`p-3 rounded-lg ${
-        isDarkMode ? "bg-blue-800/50" : "bg-blue-100"
-      }`}>
-        <ListChecks className={`w-6 h-6 ${
-          isDarkMode ? "text-blue-300" : "text-blue-600"
-        }`} />
-      </div>
-    </div>
-  </div>
-
-  {/* Completed Card - Green */}
-  <div className={`rounded-lg p-4 shadow-sm border transition-all duration-300 hover:shadow-md ${
-    isDarkMode
-      ? "bg-green-900/30 border-green-800 text-white"
-      : "bg-green-50 border-green-200 text-green-900"
-  }`}>
-    <div className="flex items-center justify-between">
-      <div>
-        <p className="text-sm font-medium">Completed</p>
-        <p className="text-2xl font-bold mt-2">
-          {services.filter(s => s.service_status.toLowerCase() === "completed").length}
-        </p>
-      </div>
-      <div className={`p-3 rounded-lg ${
-        isDarkMode ? "bg-green-800/50" : "bg-green-100"
-      }`}>
-        <CheckCircle className={`w-6 h-6 ${
-          isDarkMode ? "text-green-300" : "text-green-600"
-        }`} />
-      </div>
-    </div>
-  </div>
-
-  {/* In Progress Card - Orange */}
-  <div className={`rounded-lg p-4 shadow-sm border transition-all duration-300 hover:shadow-md ${
-    isDarkMode
-      ? "bg-orange-900/30 border-orange-800 text-white"
-      : "bg-orange-50 border-orange-200 text-orange-900"
-  }`}>
-    <div className="flex items-center justify-between">
-      <div>
-        <p className="text-sm font-medium">In Progress</p>
-        <p className="text-2xl font-bold mt-2">
-          {services.filter(s => s.service_status.toLowerCase().includes("progress")).length}
-        </p>
-      </div>
-      <div className={`p-3 rounded-lg ${
-        isDarkMode ? "bg-orange-800/50" : "bg-orange-100"
-      }`}>
-        <Clock className={`w-6 h-6 ${
-          isDarkMode ? "text-orange-300" : "text-orange-600"
-        }`} />
-      </div>
-    </div>
-  </div>
-
-  {/* Total Revenue Card - Purple */}
-  <div className={`rounded-lg p-4 shadow-sm border transition-all duration-300 hover:shadow-md ${
-    isDarkMode
-      ? "bg-purple-900/30 border-purple-800 text-white"
-      : "bg-purple-50 border-purple-200 text-purple-900"
-  }`}>
-    <div className="flex items-center justify-between">
-      <div>
-        <p className="text-sm font-medium">Total Revenue</p>
-        <p className="text-2xl font-bold mt-2">
-          ৳{services.reduce((sum, service) => sum + service.service_cost, 0)}
-        </p>
-      </div>
-      <div className={`p-3 rounded-lg ${
-        isDarkMode ? "bg-purple-800/50" : "bg-purple-100"
-      }`}>
-        <DollarSign className={`w-6 h-6 ${
-          isDarkMode ? "text-purple-300" : "text-purple-600"
-        }`} />
-      </div>
-    </div>
-  </div>
-</div>
-
-      {/* Filters and Search */}
-      <div className="rounded-lg shadow-sm border mb-6">
-        <div className="p-4">
-          <div className="flex flex-col md:flex-row gap-4">
-            <div className="flex-1">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" />
-                <input
-                  type="text"
-                  placeholder="Search by service number, customer, product, or technician..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                />
-              </div>
-            </div>
-
-            <select
+        <DataToolbar
+          search={searchTerm}
+          onSearchChange={(v) => {
+            setSearchTerm(v);
+            setCurrentPage(1);
+          }}
+          searchPlaceholder="Search service number, customer, product, or technician…"
+          filters={
+            <Select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-40"
             >
-              <option value="all">All Status</option>
+              <option value="all">All status</option>
               <option value="pending">Pending</option>
               <option value="in progress">In Progress</option>
               <option value="completed">Completed</option>
               <option value="cancelled">Cancelled</option>
-            </select>
+            </Select>
+          }
+        />
 
-            <div className="flex gap-2">
-              <button className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 flex items-center gap-2">
-                <Filter className="w-4 h-4" />
-                Filter
-              </button>
-              <button className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 flex items-center gap-2">
-                <Download className="w-4 h-4" />
-                Export
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Services Table */}
-      <div className="rounded-lg shadow-sm border overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="border-b">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                  Service Number
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                  Customer
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                  Product
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                  Description
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                  Cost
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                  Technician
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                  Status
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200">
-              {currentServices.map((service) => (
-                <tr key={service.id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div
-                      className="text-sm font-medium text-blue-600 cursor-pointer hover:underline"
-                      onClick={() => handleViewService(service)}
-                    >
-                      {service.service_number}
+        <AppTable
+          rows={currentServices}
+          getKey={(s) => s.id}
+          onRowClick={(s) => handleViewService(s)}
+          empty={
+            <EmptyState
+              icon={<ListChecks className="h-10 w-10" />}
+              title="No services found"
+              description={
+                searchTerm || statusFilter !== "all"
+                  ? "Try adjusting search or filters"
+                  : "No services recorded yet"
+              }
+            />
+          }
+          columns={[
+            {
+              key: "number",
+              header: "Service",
+              render: (service) => (
+                <div>
+                  <div className="font-mono text-[var(--accent)]">
+                    {service.service_number}
+                  </div>
+                  <div className="text-xs text-[var(--text-muted)]">
+                    {new Date(service.date).toLocaleDateString()}
+                  </div>
+                </div>
+              ),
+            },
+            {
+              key: "customer",
+              header: "Customer",
+              render: (service) => (
+                <div>
+                  <div className="font-medium text-[var(--text)]">
+                    {service.customer_name}
+                  </div>
+                  {service.customer_phone ? (
+                    <div className="text-xs text-[var(--text-muted)]">
+                      {service.customer_phone}
                     </div>
-                    <div className="text-xs text-gray-500">
-                      {new Date(service.date).toLocaleDateString()}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="text-sm font-medium">{service.customer_name}</div>
-                    {service.customer_phone && (
-                      <div className="text-xs text-gray-500">{service.customer_phone}</div>
-                    )}
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="text-sm font-medium">{service.service_product_name}</div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="text-sm max-w-xs truncate" title={service.service_description}>
-                      {service.service_description}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="text-sm font-medium text-green-600">
-                      ৳{service.service_cost}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="text-sm">{service.assigned_technician}</div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(service.service_status)}`}>
-                      {getStatusIcon(service.service_status)}
-                      {service.service_status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => handleViewService(service)}
-                        className="text-green-600 hover:text-green-900 p-1 rounded hover:bg-green-50"
-                      >
-                        <Eye className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => handleEditService(service)}
-                        className="text-blue-600 hover:text-blue-900 p-1 rounded hover:bg-blue-50"
-                      >
-                        <Edit className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => handleDeleteService(service.id)}
-                        className="text-red-600 hover:text-red-900 p-1 rounded hover:bg-red-50"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          {currentServices.length === 0 && (
-            <div className="text-center py-12">
-              <ListChecks className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-              <h3 className="text-lg font-medium text-gray-900 mb-2">
-                No services found
-              </h3>
-              <p className="text-gray-500 mb-4">
-                {searchTerm || statusFilter !== "all"
-                  ? "Try adjusting your search or filters"
-                  : "Get started by creating your first service request"}
-              </p>
-              {!searchTerm && statusFilter === "all" && (
-                <button
-                  onClick={handleNewService}
-                  className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 mx-auto"
+                  ) : null}
+                </div>
+              ),
+            },
+            {
+              key: "product",
+              header: "Product",
+              render: (service) => service.service_product_name,
+            },
+            {
+              key: "desc",
+              header: "Description",
+              hideOnMobile: true,
+              render: (service) => (
+                <span
+                  className="max-w-xs truncate block"
+                  title={service.service_description}
                 >
-                  <Plus className="w-4 h-4" />
-                  New Service
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="px-6 py-4 border-t bg-gray-50">
-            <div className="flex items-center justify-between">
-              <div className="text-sm text-gray-700">
-                Showing {indexOfFirstItem + 1} to {Math.min(indexOfLastItem, filteredServices.length)} of{" "}
-                {filteredServices.length} results
-              </div>
-              <div className="flex gap-1">
-                <button
-                  onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                  disabled={currentPage === 1}
-                  className="px-3 py-1 border rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  {service.service_description}
+                </span>
+              ),
+            },
+            {
+              key: "cost",
+              header: "Cost",
+              render: (service) => (
+                <span className="tabular-nums text-[var(--success)]">
+                  ৳{service.service_cost}
+                </span>
+              ),
+            },
+            {
+              key: "tech",
+              header: "Technician",
+              hideOnMobile: true,
+              render: (service) => service.assigned_technician,
+            },
+            {
+              key: "status",
+              header: "Status",
+              render: (service) => (
+                <Badge tone={statusTone(service.service_status)}>
+                  {formatStatusLabel(service.service_status)}
+                </Badge>
+              ),
+            },
+            {
+              key: "actions",
+              header: "Actions",
+              hideOnMobile: true,
+              render: (service) => (
+                <div
+                  className="flex items-center gap-1"
+                  onClick={(e) => e.stopPropagation()}
                 >
-                  Previous
-                </button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
                   <button
-                    key={page}
-                    onClick={() => setCurrentPage(page)}
-                    className={`px-3 py-1 border rounded-lg ${
-                      currentPage === page
-                        ? "bg-blue-500 text-white border-blue-500"
-                        : "hover:bg-gray-100"
-                    }`}
+                    type="button"
+                    onClick={() => handleViewService(service)}
+                    className="rounded p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--accent)] cursor-pointer"
+                    title="View"
                   >
-                    {page}
+                    <Eye className="h-4 w-4" />
                   </button>
-                ))}
-                <button
-                  onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                  disabled={currentPage === totalPages}
-                  className="px-3 py-1 border rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Next
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
+                  <button
+                    type="button"
+                    onClick={() => handleEditService(service)}
+                    className="rounded p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--accent)] cursor-pointer"
+                    title="Edit"
+                  >
+                    <Edit className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteService(service.id)}
+                    className="rounded p-1.5 text-[var(--text-muted)] hover:bg-[var(--danger-muted)] hover:text-[var(--danger)] cursor-pointer"
+                    title="Delete"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ),
+            },
+          ]}
+        />
+
+        <PaginationBar
+          page={currentPage}
+          totalPages={totalPages || 1}
+          onPageChange={setCurrentPage}
+        />
 
       {/* New Service Modal */}
       {showNewModal && (
         <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="rounded-lg border shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between p-6 border-b">
+          <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto text-[var(--text)]">
+            <div className="flex items-center justify-between p-6 border-b border-[var(--border)]">
               <h2 className="text-xl font-bold flex items-center gap-2">
                 <Plus className="w-5 h-5" />
                 New Service Request
               </h2>
               <button
                 onClick={handleCloseModals}
-                className="text-gray-400 hover:text-gray-600"
+                className="text-[var(--text-subtle)] hover:text-[var(--text-muted)]"
               >
                 <X className="w-6 h-6" />
               </button>
@@ -606,37 +446,37 @@ const handleSaveEditService = async () => {
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                      <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                         Customer Name *
                       </label>
                       <input
                         type="text"
                         value={newServiceData.customer_name}
                         onChange={(e) => handleNewInputChange('customer_name', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                        className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                         placeholder="Enter customer name"
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                      <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                         Phone Number
                       </label>
                       <input
                         type="text"
                         value={newServiceData.customer_phone}
                         onChange={(e) => handleNewInputChange('customer_phone', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                        className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                         placeholder="Enter phone number"
                       />
                     </div>
                     <div className="md:col-span-2">
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                      <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                         Address
                       </label>
                       <textarea
                         value={newServiceData.customer_address}
                         onChange={(e) => handleNewInputChange('customer_address', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                        className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                         rows={2}
                         placeholder="Enter customer address"
                       />
@@ -652,37 +492,37 @@ const handleSaveEditService = async () => {
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                      <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                         Product Name *
                       </label>
                       <input
                         type="text"
                         value={newServiceData.service_product_name}
                         onChange={(e) => handleNewInputChange('service_product_name', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                        className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                         placeholder="Enter product name"
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                      <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                         Service Cost (৳) *
                       </label>
                       <input
                         type="number"
                         value={newServiceData.service_cost}
                         onChange={(e) => handleNewInputChange('service_cost', parseFloat(e.target.value) || 0)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                        className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                         placeholder="0.00"
                       />
                     </div>
                     <div className="md:col-span-2">
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                      <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                         Service Description *
                       </label>
                       <textarea
                         value={newServiceData.service_description}
                         onChange={(e) => handleNewInputChange('service_description', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                        className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                         rows={3}
                         placeholder="Describe the service required..."
                       />
@@ -698,36 +538,36 @@ const handleSaveEditService = async () => {
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                      <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                         Service Date *
                       </label>
                       <input
                         type="date"
                         value={newServiceData.date}
                         onChange={(e) => handleNewInputChange('date', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                        className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                      <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                         Assigned Technician *
                       </label>
                       <input
                         type="text"
                         value={newServiceData.assigned_technician}
                         onChange={(e) => handleNewInputChange('assigned_technician', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                        className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                         placeholder="Enter technician name"
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                      <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                         Status *
                       </label>
                       <select
                         value={newServiceData.service_status}
                         onChange={(e) => handleNewInputChange('service_status', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                        className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                       >
                         <option value="pending">Pending</option>
                         <option value="in progress">In Progress</option>
@@ -740,16 +580,16 @@ const handleSaveEditService = async () => {
               </div>
             </div>
             
-            <div className="flex justify-end gap-3 p-6 border-t bg-gray-50">
+            <div className="flex justify-end gap-3 p-6 border-t border-[var(--border)] bg-[var(--bg-muted)]">
               <button
                 onClick={handleCloseModals}
-                className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                className="px-4 py-2 border border-[var(--border)] rounded-lg hover:bg-[var(--bg-muted)] transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSaveNewService}
-                className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
+                className="px-4 py-2 bg-[var(--accent)] text-white rounded-lg hover:bg-[var(--accent)] transition-colors"
               >
                 Create Service
               </button>
@@ -761,15 +601,15 @@ const handleSaveEditService = async () => {
       {/* Edit Service Modal */}
       {showEditModal && selectedService && (
         <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="border rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between p-6 border-b">
+          <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto text-[var(--text)]">
+            <div className="flex items-center justify-between p-6 border-b border-[var(--border)]">
               <h2 className="text-xl font-bold flex items-center gap-2">
                 <Edit className="w-5 h-5" />
                 Edit Service - {selectedService.service_number}
               </h2>
               <button
                 onClick={handleCloseModals}
-                className="text-gray-400 hover:text-gray-600"
+                className="text-[var(--text-subtle)] hover:text-[var(--text-muted)]"
               >
                 <X className="w-6 h-6" />
               </button>
@@ -785,35 +625,35 @@ const handleSaveEditService = async () => {
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                      <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                         Customer Name *
                       </label>
                       <input
                         type="text"
                         value={selectedService.customer_name}
                         onChange={(e) => handleEditInputChange('customer_name', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                        className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                      <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                         Phone Number
                       </label>
                       <input
                         type="text"
                         value={selectedService.customer_phone || ''}
                         onChange={(e) => handleEditInputChange('customer_phone', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                        className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                       />
                     </div>
                     <div className="md:col-span-2">
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                      <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                         Address
                       </label>
                       <textarea
                         value={selectedService.customer_address || ''}
                         onChange={(e) => handleEditInputChange('customer_address', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                        className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                         rows={2}
                       />
                     </div>
@@ -828,35 +668,35 @@ const handleSaveEditService = async () => {
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                      <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                         Product Name *
                       </label>
                       <input
                         type="text"
                         value={selectedService.service_product_name}
                         onChange={(e) => handleEditInputChange('service_product_name', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                        className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                      <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                         Service Cost (৳) *
                       </label>
                       <input
                         type="number"
                         value={selectedService.service_cost}
                         onChange={(e) => handleEditInputChange('service_cost', parseFloat(e.target.value) || 0)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                        className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                       />
                     </div>
                     <div className="md:col-span-2">
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                      <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                         Service Description *
                       </label>
                       <textarea
                         value={selectedService.service_description}
                         onChange={(e) => handleEditInputChange('service_description', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                        className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                         rows={3}
                       />
                     </div>
@@ -871,35 +711,35 @@ const handleSaveEditService = async () => {
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                      <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                         Service Date *
                       </label>
                       <input
                         type="date"
                         value={selectedService.date.split('T')[0]}
                         onChange={(e) => handleEditInputChange('date', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                        className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                      <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                         Assigned Technician *
                       </label>
                       <input
                         type="text"
                         value={selectedService.assigned_technician}
                         onChange={(e) => handleEditInputChange('assigned_technician', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                        className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                      <label className="block text-sm font-medium text-[var(--text-muted)] mb-1">
                         Status *
                       </label>
                       <select
                         value={selectedService.service_status}
                         onChange={(e) => handleEditInputChange('service_status', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                        className="w-full px-3 py-2 border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] bg-[var(--surface)] text-[var(--text)]"
                       >
                         <option value="pending">Pending</option>
                         <option value="in progress">In Progress</option>
@@ -912,16 +752,16 @@ const handleSaveEditService = async () => {
               </div>
             </div>
             
-            <div className="flex justify-end gap-3 p-6 border-t bg-gray-50">
+            <div className="flex justify-end gap-3 p-6 border-t border-[var(--border)] bg-[var(--bg-muted)]">
               <button
                 onClick={handleCloseModals}
-                className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                className="px-4 py-2 border border-[var(--border)] rounded-lg hover:bg-[var(--bg-muted)] transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSaveEditService}
-                className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
+                className="px-4 py-2 bg-[var(--accent)] text-white rounded-lg hover:bg-[var(--accent)] transition-colors"
               >
                 Update Service
               </button>
@@ -929,7 +769,7 @@ const handleSaveEditService = async () => {
           </div>
         </div>
       )}
-    </div>
+    </ModulePage>
     </ProviderWrapper>
   );
 };
