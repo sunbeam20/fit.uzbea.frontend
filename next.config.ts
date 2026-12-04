@@ -1,13 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-    eslint: {
-    // Disable ESLint during build
-    ignoreDuringBuilds: true,
+  // Enforce lint/type checks in CI builds. Local `next build` must pass.
+  eslint: {
+    ignoreDuringBuilds: false,
   },
   typescript: {
-    // Also ignore TypeScript errors during build
-    ignoreBuildErrors: true,
+    ignoreBuildErrors: false,
   },
 };
 

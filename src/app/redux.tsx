@@ -28,13 +28,13 @@ import createWebStorage from "redux-persist/lib/storage/createWebStorage";
 /* REDUX PERSISTENCE */
 const createNoopStorage = () => {
   return {
-    getItem(_key: any) {
+    getItem() {
       return Promise.resolve(null);
     },
-    setItem(_key: any, value: any) {
+    setItem(_key: string, value: string) {
       return Promise.resolve(value);
     },
-    removeItem(_key: any) {
+    removeItem() {
       return Promise.resolve();
     },
   };
@@ -55,12 +55,15 @@ const rootReducer = combineReducers({
   auth: authReducer,
   [api.reducerPath]: api.reducer,
 });
-const persistedReducer = persistReducer(persistConfig, rootReducer);
+// redux-persist types state as Partial; cast so RootState slices stay required
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- see comment above
+const persistedReducer = persistReducer(persistConfig, rootReducer as any);
 
 /* REDUX STORE */
 export const makeStore = () => {
   return configureStore({
-    reducer: persistedReducer,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    reducer: persistedReducer as any,
     middleware: (getDefaultMiddleware) =>
       getDefaultMiddleware({
         serializableCheck: {
@@ -77,12 +80,6 @@ export type AppDispatch = AppStore["dispatch"];
 export const useAppDispatch = () => useDispatch<AppDispatch>();
 export const useAppSelector: TypedUseSelectorHook<RootState> = useSelector;
 
-const DebugReduxState = () => {
-  const state = useSelector((state: RootState) => state);
-  console.log("Redux State:", state);
-  return null;
-};
-
 /* PROVIDER */
 export default function StoreProvider({
   children,
@@ -90,11 +87,14 @@ export default function StoreProvider({
   children: React.ReactNode;
 }) {
   const storeRef = useRef<AppStore | null>(null);
+  const persistorRef = useRef<ReturnType<typeof persistStore> | null>(null);
   if (!storeRef.current) {
     storeRef.current = makeStore();
     setupListeners(storeRef.current.dispatch);
+    // Once per store (it used to re-run on every render).
+    persistorRef.current = persistStore(storeRef.current);
   }
-  const persistor = persistStore(storeRef.current);
+  const persistor = persistorRef.current!;
 
   return (
     <Provider store={storeRef.current}>
