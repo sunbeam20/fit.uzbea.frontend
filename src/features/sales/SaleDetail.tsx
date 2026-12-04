@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Ban, HandCoins, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeftRight, Ban, HandCoins, Pencil, Trash2, Undo2 } from "lucide-react";
 import { DetailPage, MetaCard } from "@/components/patterns/DetailPage";
 import { useSession } from "@/components/shell/useSession";
 import { BrandMark } from "@/components/brand/BrandMark";
@@ -66,6 +67,20 @@ export function SaleDetail({ id }: { id: number }) {
                 <Button onClick={() => setDialog("pay")}>
                   <HandCoins className="h-4 w-4" /> Record payment
                 </Button>
+              ) : null}
+              {canWrite && !cancelled ? (
+                <>
+                  <Link href={`/salesreturn/new?sale=${sale.id}`}>
+                    <Button variant="secondary">
+                      <Undo2 className="h-4 w-4" /> Return items
+                    </Button>
+                  </Link>
+                  <Link href={`/exchange/new?sale=${sale.id}`}>
+                    <Button variant="secondary">
+                      <ArrowLeftRight className="h-4 w-4" /> Exchange
+                    </Button>
+                  </Link>
+                </>
               ) : null}
               {canWrite ? (
                 <Button variant="secondary" onClick={() => setDialog("edit")}>

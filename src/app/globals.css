@@ -234,16 +234,26 @@ kbd {
   }
 }
 
-.animate-drawer {
-  animation: ui-slide-in-left 200ms ease-out;
+/* Registered as utilities so responsive variants (sm:animate-fade) work. */
+@utility animate-drawer {
+  animation: ui-slide-in-left 200ms ease-out both;
 }
 
-.animate-sheet {
-  animation: ui-slide-up 220ms ease-out;
+@utility animate-sheet {
+  animation: ui-slide-up 220ms ease-out both;
 }
 
-.animate-fade {
-  animation: ui-fade-in 180ms ease-out;
+@utility animate-fade {
+  animation: ui-fade-in 180ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
 }
 
 @media (min-width: 768px) {
