@@ -24,10 +24,10 @@ export function StatTile({
       )}
     >
       <div className="min-w-0">
-        <p className="text-xs font-medium uppercase tracking-wide text-[var(--text-muted)]">
+        <p className="text-xs font-medium text-[var(--text-muted)]">
           {label}
         </p>
-        <p className="mt-1 text-2xl font-semibold tabular-nums text-[var(--text)]">
+        <p className="mt-1 truncate text-xl font-semibold tabular-nums text-[var(--text)] sm:text-2xl">
           {value}
         </p>
         {hint ? (

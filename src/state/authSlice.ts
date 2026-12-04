@@ -1,4 +1,5 @@
 import { createSlice, PayloadAction, createAsyncThunk } from "@reduxjs/toolkit";
+import { API_BASE_URL } from "@/lib/config";
 
 export interface User {
   id: number;
@@ -27,6 +28,27 @@ interface AuthState {
   error: string | null;
 }
 
+
+/** One user shape for login, register and /auth/me responses. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function normalizeUser(user: any): User {
+  const roleName = user?.Roles?.name || (typeof user?.role === "string" ? user.role : "") || "";
+  const roleId = Number(user?.role_id ?? user?.Roles?.id ?? 0) || 0;
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role_id: roleId,
+    status: user.status || "Active",
+    created_at: user.createdAt || user.created_at,
+    updated_at: user.updatedAt || user.updated_at,
+    phone: user.phone,
+    address: user.address,
+    userId: user.userId || user.user_id,
+    Roles: { id: roleId || user?.Roles?.id || 0, name: roleName },
+  };
+}
+
 // Async thunk to fetch user data
 export const fetchUserData = createAsyncThunk(
   "auth/fetchUserData",
@@ -38,10 +60,7 @@ export const fetchUserData = createAsyncThunk(
         return rejectWithValue("No token found");
       }
 
-      const base =
-        process.env.NEXT_PUBLIC_API_BASE_URL ||
-        "http://127.0.0.1:3001/api";
-      const response = await fetch(`${base}/auth/me`, {
+      const response = await fetch(`${API_BASE_URL}/auth/me`, {
         method: "GET",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -55,8 +74,8 @@ export const fetchUserData = createAsyncThunk(
 
       const data = await response.json();
       return data?.user ?? data;
-    } catch (error: any) {
-      return rejectWithValue(error.message || "Failed to fetch user");
+    } catch (error) {
+      return rejectWithValue(error instanceof Error ? error.message : "Failed to fetch user");
     }
   }
 );
@@ -96,33 +115,11 @@ const authSlice = createSlice({
   reducers: {
     setCredentials: (
       state,
-      action: PayloadAction<{ user: any; token: string }>
+      action: PayloadAction<{ user: Parameters<typeof normalizeUser>[0]; token: string }>
     ) => {
       const { user, token } = action.payload;
 
-      const roleName =
-        user?.Roles?.name ||
-        (typeof user?.role === "string" ? user.role : "") ||
-        "";
-      const roleId =
-        Number(user?.role_id ?? user?.Roles?.id ?? 0) || 0;
-
-      const normalizedUser: User = {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role_id: roleId,
-        status: user.status || "Active",
-        created_at: user.createdAt || user.created_at,
-        updated_at: user.updatedAt || user.updated_at,
-        phone: user.phone,
-        address: user.address,
-        userId: user.userId || user.user_id,
-        Roles: {
-          id: roleId || user?.Roles?.id || 0,
-          name: roleName,
-        },
-      };
+      const normalizedUser = normalizeUser(user);
 
       state.user = normalizedUser;
       state.token = token;
@@ -176,24 +173,7 @@ const authSlice = createSlice({
       })
       .addCase(fetchUserData.fulfilled, (state, action) => {
         const user = action.payload;
-        const roleName = user?.Roles?.name || "";
-        const roleId = Number(user?.role_id ?? user?.Roles?.id ?? 0) || 0;
-        const normalizedUser: User = {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          role_id: roleId,
-          status: user.status || "Active",
-          created_at: user.createdAt || user.created_at,
-          updated_at: user.updatedAt || user.updated_at,
-          phone: user.phone,
-          address: user.address,
-          userId: user.userId || user.user_id,
-          Roles: {
-            id: roleId || user?.Roles?.id || 0,
-            name: roleName,
-          },
-        };
+        const normalizedUser = normalizeUser(user);
 
         state.isLoading = false;
         state.user = normalizedUser;

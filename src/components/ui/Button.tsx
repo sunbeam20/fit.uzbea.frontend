@@ -4,7 +4,7 @@ import { ButtonHTMLAttributes, forwardRef } from "react";
 import { cn } from "./cn";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "outline";
-type Size = "sm" | "md" | "lg";
+type Size = "sm" | "md" | "lg" | "icon";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
@@ -15,7 +15,7 @@ const variants: Record<Variant, string> = {
   primary:
     "bg-[var(--accent)] text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] border-transparent",
   secondary:
-    "bg-[var(--bg-muted)] text-[var(--text)] hover:bg-[var(--border)] border-[var(--border)]",
+    "bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--bg-muted)] border-[var(--border-strong)]",
   ghost:
     "bg-transparent text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text)] border-transparent",
   danger:
@@ -27,7 +27,8 @@ const variants: Record<Variant, string> = {
 const sizes: Record<Size, string> = {
   sm: "h-8 px-2.5 text-xs gap-1.5",
   md: "h-9 px-3 text-sm gap-2",
-  lg: "h-11 px-4 text-sm gap-2",
+  lg: "h-10 px-4 text-sm gap-2",
+  icon: "h-9 w-9 p-0",
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -47,7 +48,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       type={type}
       disabled={disabled}
       className={cn(
-        "inline-flex items-center justify-center rounded-[var(--radius)] border font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed",
+        "inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-[var(--radius)] border font-medium transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg)] disabled:opacity-50 disabled:cursor-not-allowed",
         variants[variant],
         sizes[size],
         className,

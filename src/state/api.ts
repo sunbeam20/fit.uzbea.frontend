@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "@/lib/config";
 import {
   createApi,
   fetchBaseQuery,
@@ -940,7 +941,7 @@ export interface ExpenseCategory {
 }
 
 const rawBaseQuery = fetchBaseQuery({
-  baseUrl: process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:3001/api",
+  baseUrl: API_BASE_URL,
   prepareHeaders: (headers, { endpoint }) => {
     headers.set("Content-Type", "application/json");
 

@@ -1,62 +1,51 @@
 "use client";
 
-import Dashboard from "@/app/dashboard/page";
-import { useSelector } from "react-redux";
-import { RootState } from "@/app/redux";
 import Link from "next/link";
-import ProviderWrapper from "./(components)/ProviderWrapper";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { ArrowRight } from "lucide-react";
 import { BrandMark } from "@/components/brand/BrandMark";
-import { brand } from "@/lib/brand";
+import { useSession } from "@/components/shell/useSession";
+import { ThemeToggle } from "@/components/shell/ThemeToggle";
 import { Button } from "@/components/ui";
+import { brand } from "@/lib/brand";
 
+/** "/" : landing page when signed out; signed-in users go to the dashboard (spec §2). */
 export default function Home() {
-  const { isAuthenticated } = useSelector((state: RootState) => state.auth);
+  const { ready, isAuthenticated } = useSession();
+  const router = useRouter();
 
-  if (isAuthenticated) {
-    return (
-      <ProviderWrapper>
-        <Dashboard />
-      </ProviderWrapper>
-    );
-  }
+  useEffect(() => {
+    if (ready && isAuthenticated) router.replace("/dashboard");
+  }, [ready, isAuthenticated, router]);
+
+  if (!ready || isAuthenticated) return <div className="min-h-screen bg-[var(--bg)]" />;
 
   return (
-    <div className="relative flex min-h-screen flex-col overflow-hidden bg-slate-950 text-slate-100">
-      <div
-        className="pointer-events-none absolute inset-0 opacity-90"
-        style={{
-          background:
-            "radial-gradient(ellipse 80% 55% at 18% 12%, rgba(20,184,166,0.22), transparent 55%), radial-gradient(ellipse 60% 45% at 88% 78%, rgba(15,23,42,0.55), transparent 50%), linear-gradient(165deg, #020617 0%, #0f172a 42%, #1e293b 72%, #020617 100%)",
-        }}
-      />
-      <header className="relative z-10 flex items-center justify-end px-6 py-4">
-        <Link href="/login">
-          <Button size="sm" variant="outline" className="border-slate-600 text-slate-100 hover:bg-slate-800">
-            Sign in
-          </Button>
-        </Link>
+    <div className="flex min-h-screen flex-col bg-[var(--bg)]">
+      <header className="flex items-center justify-between px-6 py-4">
+        <BrandMark size="sm" showWordmark />
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <Link href="/login">
+            <Button variant="secondary" size="sm">
+              Sign in
+            </Button>
+          </Link>
+        </div>
       </header>
-      <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 pb-20 text-center">
-        <BrandMark
-          size="lg"
-          showWordmark
-          inverted
-          className="mb-5"
-          wordmarkClassName="text-4xl sm:text-5xl"
-        />
-        <p className="max-w-md text-sm text-slate-300 sm:text-base">
-          {brand.tagline} for stock, sales, and checkout.
-        </p>
+      <main className="flex flex-1 flex-col items-center justify-center px-6 pb-24 text-center">
+        <BrandMark size="lg" />
+        <h1 className="mt-6 max-w-xl text-3xl font-semibold tracking-tight text-[var(--text)] sm:text-4xl">{brand.name}</h1>
+        <p className="mt-3 max-w-md text-[var(--text-muted)]">{brand.tagline} for stock, sales and checkout.</p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <Link href="/login">
-            <Button size="lg">Sign in</Button>
+            <Button size="lg">
+              Sign in <ArrowRight className="h-4 w-4" />
+            </Button>
           </Link>
           <Link href="/register">
-            <Button
-              size="lg"
-              variant="outline"
-              className="border-slate-600 text-slate-100 hover:bg-slate-800"
-            >
+            <Button size="lg" variant="secondary">
               Create account
             </Button>
           </Link>

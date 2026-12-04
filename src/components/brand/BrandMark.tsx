@@ -33,7 +33,7 @@ export function BrandMark({
           "inline-flex shrink-0 items-center justify-center rounded-[0.4rem] font-semibold tracking-tight",
           sizes[size],
           inverted
-            ? "bg-teal-500 text-slate-950"
+            ? "bg-[#2a5bd7] text-white"
             : "bg-[var(--accent)] text-[var(--accent-fg)]",
         )}
       >

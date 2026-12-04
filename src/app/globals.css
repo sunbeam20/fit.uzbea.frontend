@@ -1,63 +1,100 @@
 @import "tailwindcss";
 
-/* Steel / Slate ops design tokens */
+/* Dark mode follows the .dark class on <html> (set before paint by the theme script in layout.tsx). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * StockOps "Ledger" design tokens (approved 2026-12-04).
+ * Warm neutral canvas, ink sidebar, one cobalt accent; status colours only
+ * for status. Every colour has a dark-mode pair. Components read these
+ * variables, never raw hex.
+ */
 :root {
-  --bg: #f8fafc;
-  --bg-muted: #f1f5f9;
+  color-scheme: light;
+
+  --bg: #f6f5f2;
+  --bg-muted: #efede8;
   --surface: #ffffff;
   --surface-elevated: #ffffff;
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --text: #0f172a;
-  --text-muted: #64748b;
-  --text-subtle: #94a3b8;
-  --accent: #0d9488;
-  --accent-hover: #0f766e;
-  --accent-muted: #ccfbf1;
+  --border: #e4e2dc;
+  --border-strong: #d6d3cc;
+  --text: #1c1b18;
+  --text-muted: #6b6860;
+  --text-subtle: #8a877f;
+
+  --accent: #2a5bd7;
+  --accent-hover: #1f47ae;
+  --accent-muted: #e6eefc;
   --accent-fg: #ffffff;
-  --danger: #dc2626;
-  --danger-muted: #fee2e2;
-  --warning: #d97706;
-  --warning-muted: #fef3c7;
-  --success: #059669;
-  --success-muted: #d1fae5;
-  --info: #0284c7;
-  --info-muted: #e0f2fe;
+
+  --danger: #b42318;
+  --danger-muted: #fdecea;
+  --warning: #9a6200;
+  --warning-muted: #fbf0d9;
+  --success: #1e7a4c;
+  --success-muted: #e3f3ea;
+  --info: #0b6ba8;
+  --info-muted: #e3f1fa;
+
+  /* Ink sidebar */
+  --sidebar-bg: #1f2a37;
+  --sidebar-fg: #c9d1db;
+  --sidebar-fg-strong: #ffffff;
+  --sidebar-muted: #8b97a7;
+  --sidebar-hover: #273443;
+  --sidebar-active: #2c3a4b;
+  --sidebar-border: #2c3a4b;
+
   --sidebar-w: 15rem;
-  --sidebar-w-collapsed: 3.5rem;
-  --navbar-h: 3rem;
+  --sidebar-w-collapsed: 4rem;
+  --navbar-h: 3.5rem;
   --radius: 0.375rem;
-  --radius-lg: 0.5rem;
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
-  --font-sans: var(--font-ibm-plex-sans), "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-ibm-plex-mono), "IBM Plex Mono", ui-monospace, monospace;
+  --radius-lg: 0.625rem;
+  --shadow-sm: 0 1px 2px rgba(28, 27, 24, 0.05);
+  --shadow: 0 1px 3px rgba(28, 27, 24, 0.08), 0 1px 2px rgba(28, 27, 24, 0.04);
+  --shadow-lg: 0 12px 32px rgba(28, 27, 24, 0.14);
+  --font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), "JetBrains Mono", ui-monospace, monospace;
 }
 
 .dark {
-  --bg: #020617;
-  --bg-muted: #0f172a;
-  --surface: #0f172a;
-  --surface-elevated: #1e293b;
-  --border: #1e293b;
-  --border-strong: #334155;
-  --text: #f1f5f9;
-  --text-muted: #94a3b8;
-  --text-subtle: #64748b;
-  --accent: #14b8a6;
-  --accent-hover: #2dd4bf;
-  --accent-muted: #134e4a;
-  --accent-fg: #042f2e;
-  --danger: #f87171;
-  --danger-muted: #7f1d1d;
-  --warning: #fbbf24;
-  --warning-muted: #78350f;
-  --success: #34d399;
-  --success-muted: #064e3b;
-  --info: #38bdf8;
-  --info-muted: #0c4a6e;
+  color-scheme: dark;
+
+  --bg: #14161a;
+  --bg-muted: #1b1e23;
+  --surface: #1e2127;
+  --surface-elevated: #252931;
+  --border: #2e323a;
+  --border-strong: #3a3f48;
+  --text: #eceae5;
+  --text-muted: #a3a09a;
+  --text-subtle: #7d7a74;
+
+  --accent: #6e93f0;
+  --accent-hover: #8aa8f4;
+  --accent-muted: #1f2b4a;
+  --accent-fg: #0b1220;
+
+  --danger: #f2867b;
+  --danger-muted: #3a1a17;
+  --warning: #e3b25a;
+  --warning-muted: #3a2b10;
+  --success: #5cc48e;
+  --success-muted: #15301f;
+  --info: #6bb8e8;
+  --info-muted: #12293a;
+
+  --sidebar-bg: #111318;
+  --sidebar-fg: #b4bac4;
+  --sidebar-fg-strong: #ffffff;
+  --sidebar-muted: #7a828e;
+  --sidebar-hover: #1a1d24;
+  --sidebar-active: #222733;
+  --sidebar-border: #20242c;
+
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
 }
 
 @theme inline {
@@ -82,6 +119,10 @@
   --color-success-muted: var(--success-muted);
   --color-info: var(--info);
   --color-info-muted: var(--info-muted);
+  --color-sidebar: var(--sidebar-bg);
+  --color-sidebar-fg: var(--sidebar-fg);
+  --color-sidebar-hover: var(--sidebar-hover);
+  --color-sidebar-active: var(--sidebar-active);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
 }
@@ -102,6 +143,8 @@ body,
   font-family: var(--font-sans);
   background: var(--bg);
   color: var(--text);
+  /* Ops app: numbers line up in every column. */
+  font-variant-numeric: tabular-nums;
 }
 
 .font-mono,
