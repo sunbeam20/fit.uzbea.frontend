@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode, useEffect } from "react";
+import { ReactNode, useEffect, useId } from "react";
 import { X } from "lucide-react";
 import { cn } from "./cn";
 
@@ -21,6 +21,7 @@ export function Modal({
   size?: "sm" | "md" | "lg" | "xl";
   className?: string;
 }) {
+  const titleId = useId();
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -42,15 +43,16 @@ export function Modal({
   return (
     <div className="fixed inset-0 z-[10000] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div
-        className="absolute inset-0 bg-slate-950/50 animate-fade"
+        className="absolute inset-0 bg-black/45 animate-fade"
         onClick={onClose}
         aria-hidden
       />
       <div
         role="dialog"
         aria-modal
+        aria-labelledby={title ? titleId : undefined}
         className={cn(
-          "relative z-10 flex max-h-[92vh] w-full flex-col border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow)]",
+          "relative z-10 flex max-h-[92vh] w-full flex-col border border-[var(--border)] bg-[var(--surface-elevated)] shadow-[var(--shadow-lg)]",
           "rounded-t-[var(--radius-lg)] sm:rounded-[var(--radius-lg)]",
           "animate-sheet sm:animate-fade",
           widths[size],
@@ -58,7 +60,7 @@ export function Modal({
         )}
       >
         <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
-          <h2 className="text-base font-semibold text-[var(--text)]">
+          <h2 id={titleId} className="text-base font-semibold text-[var(--text)]">
             {title ?? ""}
           </h2>
           <button

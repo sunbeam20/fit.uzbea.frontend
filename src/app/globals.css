@@ -259,6 +259,35 @@ kbd {
 }
 
 @media print {
+  /* Paper is white: print with the light palette even in dark mode. */
+  .dark {
+    --bg: #ffffff;
+    --bg-muted: #f6f5f2;
+    --surface: #ffffff;
+    --surface-elevated: #ffffff;
+    --border: #d6d3cc;
+    --border-strong: #c4c0b8;
+    --text: #1c1b18;
+    --text-muted: #55524b;
+    --text-subtle: #6b6860;
+    --accent: #1f47ae;
+    --success: #1e7a4c;
+    --warning: #7a4d00;
+    --danger: #b42318;
+    --info: #0b6ba8;
+    --success-muted: #e3f3ea;
+    --warning-muted: #fbf0d9;
+    --danger-muted: #fdecea;
+    --info-muted: #e3f1fa;
+    color-scheme: light;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+  }
+  @page {
+    margin: 14mm;
+  }
   .ui-surface,
   .shadow-lg,
   .shadow-xl,

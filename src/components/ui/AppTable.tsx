@@ -10,6 +10,8 @@ export type AppTableColumn<T> = {
   hideOnMobile?: boolean;
   render: (row: T) => ReactNode;
   mobileLabel?: string;
+  /** Numbers and money read best right-aligned. */
+  align?: "left" | "right";
 };
 
 export function AppTable<T extends { id?: string | number }>({
@@ -38,7 +40,7 @@ export function AppTable<T extends { id?: string | number }>({
         <thead>
           <tr>
             {columns.map((col) => (
-              <th key={col.key} className={col.className}>
+              <th key={col.key} className={cn(col.align === "right" && "text-right", col.className)}>
                 {col.header}
               </th>
             ))}
@@ -49,10 +51,12 @@ export function AppTable<T extends { id?: string | number }>({
             <tr
               key={getKey?.(row, i) ?? row.id ?? i}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
-              className={onRowClick ? "cursor-pointer" : undefined}
+              onKeyDown={onRowClick ? (e) => (e.key === "Enter" ? onRowClick(row) : undefined) : undefined}
+              tabIndex={onRowClick ? 0 : undefined}
+              className={onRowClick ? "cursor-pointer outline-none focus-visible:bg-[var(--bg-muted)]" : undefined}
             >
               {columns.map((col) => (
-                <td key={col.key} className={col.className}>
+                <td key={col.key} className={cn(col.align === "right" && "text-right tabular-nums", col.className)}>
                   {col.render(row)}
                 </td>
               ))}
