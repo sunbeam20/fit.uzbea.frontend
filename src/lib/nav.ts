@@ -1,5 +1,6 @@
 import {
   ArrowLeftRight,
+  BarChart3,
   LayoutDashboard,
   Package,
   ReceiptText,
@@ -33,6 +34,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/sale", label: "Sales", icon: ReceiptText },
       { href: "/product", label: "Products", icon: Package },
       { href: "/purchase", label: "Purchases", icon: Truck },
+      { href: "/reports", label: "Reports", icon: BarChart3, policy: "reportsView" },
     ],
   },
   {

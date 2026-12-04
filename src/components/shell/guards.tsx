@@ -58,6 +58,12 @@ export function RequireAuth({ children, policy }: { children: ReactNode; policy?
   return <>{children}</>;
 }
 
+/** Inside the admin shell: show the page only to roles with the policy. */
+export function RequirePolicy({ policy, children }: { policy: Policy; children: ReactNode }) {
+  const { allowed } = useSession();
+  return allowed(policy) ? <>{children}</> : <NoAccess />;
+}
+
 /** Login / register: signed-in users are sent on to where they were going. */
 export function PublicOnly({ children }: { children: ReactNode }) {
   const { ready, isAuthenticated } = useSession();
