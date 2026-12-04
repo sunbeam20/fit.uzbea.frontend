@@ -1,33 +1,24 @@
-import {createSlice, PayloadAction} from "@reduxjs/toolkit";
+import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
-export interface InitialStateTypes{
-    isSidebarCollapsed: boolean;
-    isDarkMode: boolean;
-    isPOSPanelOpen: boolean,
+/** UI state remembered across reloads (redux-persist whitelists "global"). */
+export interface GlobalState {
+  isSidebarCollapsed: boolean;
 }
 
-const initialState: InitialStateTypes = {
-    isSidebarCollapsed: false,
-    isDarkMode: false,
-    isPOSPanelOpen: false,
-}
+const initialState: GlobalState = {
+  isSidebarCollapsed: false,
+};
 
-export const globalSlice = createSlice ({
-    name: 'global',
-    initialState,
-    reducers:{
-        setIsSidebarCollapsed:(state, action:PayloadAction<boolean>) => {
-            state.isSidebarCollapsed = action.payload;
-        },
-        setIsDarkMode:(state, action:PayloadAction<boolean>) => {
-            state.isDarkMode = action.payload;
-        },
-        setIsPOSPanelOpen:(state, action:PayloadAction<boolean>) => {
-            state.isPOSPanelOpen = action.payload;
-        },
-    }
-})
+export const globalSlice = createSlice({
+  name: "global",
+  initialState,
+  reducers: {
+    setIsSidebarCollapsed: (state, action: PayloadAction<boolean>) => {
+      state.isSidebarCollapsed = action.payload;
+    },
+  },
+});
 
-export const {setIsSidebarCollapsed, setIsDarkMode, setIsPOSPanelOpen} = globalSlice.actions;
+export const { setIsSidebarCollapsed } = globalSlice.actions;
 
 export default globalSlice.reducer;

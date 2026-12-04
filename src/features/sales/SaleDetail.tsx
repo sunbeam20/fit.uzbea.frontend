@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeftRight, Ban, HandCoins, Pencil, Trash2, Undo2 } from "lucide-react";
 import { DetailPage, MetaCard } from "@/components/patterns/DetailPage";
 import { useSession } from "@/components/shell/useSession";
@@ -12,7 +12,7 @@ import { apiErrorMessage } from "@/lib/apiError";
 import { dhakaDayKey, formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import { PAYMENT_METHODS, paymentMethodLabel, saleDue, useSaleByIdQuery, useSaleDeleteMutation, useSaleUpdateMutation, type Sale } from "./api";
 
-export function SaleDetail({ id }: { id: number }) {
+export function SaleDetail({ id, autoPrint = false }: { id: number; autoPrint?: boolean }) {
   const { data: sale, isLoading, isError, error, refetch } = useSaleByIdQuery(id);
   const { allowed } = useSession();
   const router = useRouter();
@@ -22,6 +22,15 @@ export function SaleDetail({ id }: { id: number }) {
 
   const [dialog, setDialog] = useState<null | "pay" | "edit" | "delete" | "cancel">(null);
   const notFound = isError && (error as { status?: number })?.status === 404;
+
+  const printed = useRef(false);
+  useEffect(() => {
+    if (autoPrint && sale && !printed.current) {
+      printed.current = true;
+      // Let the page paint before the print dialog takes over.
+      window.setTimeout(() => window.print(), 300);
+    }
+  }, [autoPrint, sale]);
 
   const due = sale ? saleDue(sale) : 0;
   const cancelled = sale?.status === "Cancelled";

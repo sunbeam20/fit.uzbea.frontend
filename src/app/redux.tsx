@@ -15,7 +15,6 @@ import { setupListeners } from "@reduxjs/toolkit/query";
 import {
   persistStore,
   persistReducer,
-  createTransform,
   FLUSH,
   REHYDRATE,
   PAUSE,
@@ -46,24 +45,10 @@ const storage =
     ? createNoopStorage()
     : createWebStorage("local");
 
-// Never restore POS overlay open across reloads/navigation
-const globalTransform = createTransform(
-  (inboundState: Record<string, unknown>) => ({
-    ...inboundState,
-    isPOSPanelOpen: false,
-  }),
-  (outboundState: Record<string, unknown>) => ({
-    ...outboundState,
-    isPOSPanelOpen: false,
-  }),
-  { whitelist: ["global"] },
-);
-
 const persistConfig = {
   key: "root",
   storage,
   whitelist: ["global"],
-  transforms: [globalTransform],
 };
 const rootReducer = combineReducers({
   global: globalReducer,

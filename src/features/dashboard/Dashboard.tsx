@@ -8,11 +8,11 @@ import { Badge, Card, EmptyState, ErrorBlock, Money, PageHeader, Skeleton, StatT
 import { useSession } from "@/components/shell/useSession";
 import { dhakaDayKey, formatDate, formatMoney, formatNumber, formatShortDay } from "@/lib/format";
 import { statusTone } from "@/lib/statusTone";
-import { useGetDashboardMetricsQuery } from "@/state/api";
+import { useDashboardMetricsQuery } from "./api";
 
 /** Spec §6.11: live totals, recent activity and quick links. */
 export function Dashboard() {
-  const { data, isLoading, isError, refetch } = useGetDashboardMetricsQuery();
+  const { data, isLoading, isError, refetch } = useDashboardMetricsQuery();
   const { user, allowed } = useSession();
 
   const totals = data?.totals;

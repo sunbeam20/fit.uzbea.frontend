@@ -5,7 +5,6 @@ import StoreProvider from "./redux";
 import AuthInitializer from "./(components)/AuthInitializer";
 import { brand } from "@/lib/brand";
 import { themeInitScript } from "@/lib/theme";
-import { ThemeBridge } from "@/components/shell/ThemeBridge";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"], display: "swap" });
 const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"], weight: ["400", "500"], display: "swap" });
@@ -31,7 +30,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body className="antialiased">
         <StoreProvider>
-          <ThemeBridge />
           <AuthInitializer>{children}</AuthInitializer>
         </StoreProvider>
       </body>
