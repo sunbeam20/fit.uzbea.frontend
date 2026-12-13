@@ -45,6 +45,7 @@ export const POLICIES = {
   masterDataWrite: [...PURCHASE, ...MANAGEMENT],
   recordDelete: MANAGEMENT,
   usersAdmin: [SUPER_ADMIN],
+  reportsView: ["Accountant", ...MANAGEMENT],
   permissionsAdmin: ["Admin"],
 } as const;
 
