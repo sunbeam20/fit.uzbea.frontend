@@ -1,6 +1,29 @@
-# StockOps web app (fit.uzbea frontend)
+# StockOps: inventory and point of sale
 
-Next.js 15 (App Router) + Tailwind v4 + RTK Query front end for StockOps: an admin app plus a full-page POS. It talks to the StockOps API (`fit.uzbea.backend`).
+StockOps runs a retail shop from one place: a full-page till, stock down to the serial number, purchases, returns, repairs, dues and profit reports. Built for electronics shops in Bangladesh, with prices in taka and dates in Dhaka time.
+
+**[Live demo](https://fit-uzbea-frontend.vercel.app)** · **[API repository](https://github.com/sunbeam20/fit.uzbea.backend)**
+
+To look around the demo, create an account. New accounts are view-only, so the till, reports and profit figures shown below stay hidden. All demo shop data is invented.
+
+![StockOps dashboard with sales, profit, dues, top sellers and low stock](docs/screenshots/dashboard.png)
+
+| Point of sale | Profit and loss |
+|---|---|
+| ![Point of sale with products and a cart](docs/screenshots/pos.png) | ![Profit and loss report](docs/screenshots/profit.png) |
+
+## What it does
+
+- **Point of sale:** search or scan, line and order discounts, part payments, cash, card and mobile banking
+- **Stock:** bulk items and items tracked by serial number, with low-stock warnings
+- **Purchases and suppliers:** stock coming in at cost, and what is still owed
+- **Returns, exchanges and repairs:** each one updates stock and the original invoice
+- **Reports:** sales, profit and loss, stock, dues, purchases, returns, repairs and expenses, with print / PDF
+- **Roles:** each role sees and does only what it should, checked again by the API
+
+## Built with
+
+Next.js 15 (App Router), React, TypeScript, Tailwind CSS 4 and Redux Toolkit Query, on an Express 5, Prisma and PostgreSQL API.
 
 ## Run locally
 
